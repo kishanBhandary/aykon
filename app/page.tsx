@@ -99,7 +99,7 @@ export default function Home() {
                 alt="AYKON logo"
                 width={136}
                 height={136}
-                className="h-24 w-auto object-contain sm:h-28"
+                className="h-16 w-auto object-contain sm:h-24 lg:h-28"
                 priority
               />
             </div>
@@ -212,30 +212,30 @@ export default function Home() {
             />
             <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/85 to-transparent" />
 
-            <div className="relative z-10 mx-auto w-full max-w-[1300px] px-4 pt-24 sm:px-6 sm:pt-28 lg:px-8 lg:pt-32">
-              <div className="max-w-2xl px-2 py-6 sm:px-4 sm:py-10">
-                <span className="inline-flex items-center gap-2 rounded-full bg-[#e9f5ec] px-4 py-2 text-xs font-bold text-[#1b4332] sm:text-sm">
+            <div className="relative z-10 mx-auto w-full max-w-[1300px] px-4 pb-14 pt-24 sm:px-6 sm:pb-16 sm:pt-32 lg:px-8 lg:pt-36">
+              <div className="max-w-2xl px-1 py-4 sm:px-4 sm:py-10">
+                <span className="inline-flex items-center gap-2 rounded-full bg-[#e9f5ec] px-3.5 py-1.5 text-xs font-bold text-[#1b4332] sm:px-4 sm:py-2 sm:text-sm">
                   Together for a Greener • One Future
                 </span>
 
-                <h1 className="mt-5 text-4xl font-extrabold uppercase leading-[1.05] text-[#133124] sm:text-5xl lg:text-[62px]">
+                <h1 className="mt-4 text-3xl font-extrabold uppercase leading-[1.08] text-[#133124] sm:mt-5 sm:text-5xl lg:text-[62px]">
                   AYKON
                   <br />
                   FOUNDATION TRUST <sup className="text-[0.45em] align-super">(R)</sup>
                 </h1>
-                <p className="mt-4 text-[24px] font-bold uppercase leading-tight text-[#1f472f] sm:text-[30px] lg:text-[40px]">
+                <p className="mt-3 text-xl font-bold uppercase leading-tight text-[#1f472f] sm:mt-4 sm:text-[30px] lg:text-[40px]">
                   ONE EARTH • ONE FAMILY • ONE FUTURE
                 </p>
-                <p className="mt-4 max-w-xl text-xl leading-relaxed text-[#3d5a4f] sm:text-2xl lg:text-[34px] lg:leading-[1.2]">
+                <p className="mt-3 max-w-xl text-base leading-relaxed text-[#3d5a4f] sm:mt-4 sm:text-2xl lg:text-[34px] lg:leading-[1.2]">
                   Join our mission to build a greener, kinder and more sustainable world.
                 </p>
 
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <button className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-7 py-3.5 text-sm font-semibold text-white shadow-md shadow-[#1b4332]/30 transition hover:bg-[#245940]">
+                <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
+                  <button className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#1b4332]/30 transition hover:bg-[#245940] sm:px-7 sm:py-3.5">
                     Explore Our Work
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-4 w-4 shrink-0" />
                   </button>
-                  <button className="inline-flex items-center rounded-full border border-[#3b624f] bg-white px-7 py-3.5 text-sm font-semibold text-[#1b4332] transition hover:bg-[#f4f9f4]">
+                  <button className="inline-flex items-center rounded-full border border-[#3b624f] bg-white px-5 py-3 text-sm font-semibold text-[#1b4332] transition hover:bg-[#f4f9f4] sm:px-7 sm:py-3.5">
                     Donate Now
                   </button>
                 </div>
@@ -244,19 +244,19 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="relative z-20 mx-auto -mt-7 max-w-[1300px] px-4 sm:px-6 lg:px-8">
-          <div className="rounded-full border border-[#e6f3ea] bg-white px-4 py-5 shadow-[0_18px_40px_-24px_rgba(19,49,36,0.45)] sm:px-8">
-            <div className="grid grid-cols-2 gap-6 md:grid-cols-4 md:gap-8">
+        <section className="relative z-20 mx-auto -mt-5 max-w-[1300px] px-4 sm:-mt-7 sm:px-6 lg:px-8">
+          <div className="rounded-3xl border border-[#e6f3ea] bg-white px-5 py-5 shadow-[0_18px_40px_-24px_rgba(19,49,36,0.45)] sm:px-8 md:rounded-full">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 md:gap-8">
               {impactStats.map((stat) => {
                 const Icon = stat.icon;
                 return (
-                  <div key={stat.label} className="flex items-center justify-center gap-3 md:justify-start">
-                    <div className="rounded-2xl bg-[#eff8f2] p-3 text-[#1b4332]">
+                  <div key={stat.label} className="flex items-center justify-start gap-3">
+                    <div className="shrink-0 rounded-2xl bg-[#eff8f2] p-2.5 text-[#1b4332] sm:p-3">
                       <Icon className="h-5 w-5" />
                     </div>
-                    <div>
-                      <p className="text-lg font-extrabold text-[#133124] sm:text-xl">{stat.value}</p>
-                      <p className="text-xs font-medium text-[#537065] sm:text-sm">{stat.label}</p>
+                    <div className="min-w-0">
+                      <p className="text-lg font-extrabold leading-tight text-[#133124] sm:text-xl">{stat.value}</p>
+                      <p className="text-xs font-medium leading-snug text-[#537065] sm:text-sm">{stat.label}</p>
                     </div>
                   </div>
                 );
@@ -293,17 +293,19 @@ export default function Home() {
         </section>
 
         <section id="about-us" className="mx-auto max-w-[1300px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
-          <div className="rounded-[2rem] border border-[#deede4] bg-gradient-to-br from-[#f7fcf8] via-white to-[#edf8f1] p-6 sm:p-8 lg:p-10">
+          <div className="rounded-[2rem] border border-[#deede4] bg-gradient-to-br from-[#f7fcf8] via-white to-[#edf8f1] p-5 sm:p-8 lg:p-10">
             <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-start">
               <div>
                 <span className="inline-flex items-center gap-2 rounded-full bg-[#e9f5ec] px-4 py-2 text-xs font-bold text-[#1b4332] sm:text-sm">
-                  <Target className="h-4 w-4" />
-                  About AYKON Foundation Trust <sup>(R)</sup>
+                  <Target className="h-4 w-4 shrink-0" />
+                  <span>
+                    About AYKON Foundation Trust <sup>(R)</sup>
+                  </span>
                 </span>
-                <h2 className="mt-4 text-4xl font-extrabold leading-tight text-[#133124] sm:text-5xl">
+                <h2 className="mt-4 text-3xl font-extrabold leading-tight text-[#133124] sm:text-5xl">
                   Professional, people-led, and impact-focused.
                 </h2>
-                <p className="mt-4 max-w-3xl text-lg leading-relaxed text-[#3a5a4d] sm:text-xl">
+                <p className="mt-4 max-w-3xl text-base leading-relaxed text-[#3a5a4d] sm:text-xl">
                   AYKON Foundation Trust <sup>(R)</sup> is a mission-driven non-profit dedicated to
                   environmental stewardship, social responsibility, and education. We partner
                   with volunteers, institutions, and local communities to deliver measurable,
@@ -351,8 +353,8 @@ export default function Home() {
           <div className="pointer-events-none absolute right-0 top-14 h-[260px] w-[220px] bg-[radial-gradient(circle_at_100%_0%,#d6efdf_0,#d6efdf_30%,transparent_70%)] opacity-80" />
           <div className="mx-auto max-w-[1300px] px-4 sm:px-6 lg:px-8">
             <div className="text-center">
-              <h2 className="text-5xl font-bold text-[#133124] sm:text-6xl">Our Initiatives</h2>
-              <p className="mt-3 text-sm font-semibold uppercase tracking-[0.2em] text-[#40916c] sm:text-base">
+              <h2 className="text-3xl font-bold text-[#133124] sm:text-5xl lg:text-6xl">Our Initiatives</h2>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#40916c] sm:text-base">
                 Plant • Protect • Empower
               </p>
             </div>
@@ -382,7 +384,7 @@ export default function Home() {
           <div className="relative overflow-hidden rounded-2xl bg-[#1b4332] px-6 py-10 shadow-[0_25px_60px_-30px_rgba(19,49,36,0.7)] sm:px-10 lg:px-12">
             <div className="absolute -left-20 -top-20 h-52 w-52 rounded-full bg-[#52b788]/30 blur-3xl" />
             <div className="absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-[#40916c]/25 blur-3xl" />
-            <Globe2 className="absolute -right-5 -top-5 h-32 w-32 text-white/20 sm:h-44 sm:w-44" />
+            <Globe2 className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 text-white/15 sm:-right-5 sm:-top-5 sm:h-44 sm:w-44 sm:text-white/20" />
 
             <div className="relative z-10 flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
               <div>
@@ -485,11 +487,11 @@ export default function Home() {
             </h4>
             <div className="mt-4 space-y-3 text-sm text-[#ebf7ee]">
               <p className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-[#9fd9b6]" />
+                <Phone className="h-4 w-4 shrink-0 text-[#9fd9b6]" />
                 +91 98765 43210
               </p>
               <p className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#9fd9b6]" />
+                <Mail className="h-4 w-4 shrink-0 text-[#9fd9b6]" />
                 info@aykonfoundation.org
               </p>
               <button className="inline-flex items-center gap-2 rounded-full border border-[#7bb794] px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10">
