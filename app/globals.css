@@ -17,13 +17,14 @@
   --font-sans: var(--font-plus-jakarta);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-plus-jakarta), sans-serif;
-}
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-plus-jakarta), sans-serif;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
+  a {
+    text-decoration: none;
+  }
 }

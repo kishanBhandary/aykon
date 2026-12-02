@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { LanguageProvider } from "@/lib/i18n";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
@@ -9,15 +10,17 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "AYKON Foundation Trust (R)",
+  title: "AYKON Foundation Trust (R) | One Earth • One Family • One Future",
   description:
-    "AYKON Foundation Trust (R) - One Earth, One Family, One Future.",
+    "Official digital platform of AYKON Foundation Trust (R) — Environmental stewardship, tree plantation, community welfare, and AYKON Academy.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col bg-white text-[#133124]">
+        <LanguageProvider>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

@@ -1,0 +1,556 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  ADMIN
+  MEMBER
+  VOLUNTEER
+}
+
+enum ApplicationStatus {
+  PENDING
+  UNDER_REVIEW
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum MembershipTier {
+  ANNUAL
+  LIFETIME
+  PATRON
+  STUDENT
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum DonationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+  REFUNDED
+}
+
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  PAUSED
+}
+
+enum EventStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  REGISTERED
+  PRESENT
+  ABSENT
+  CANCELLED
+}
+
+enum MediaType {
+  PHOTO
+  VIDEO
+}
+
+enum MaterialType {
+  VIDEO
+  PDF
+  ARTICLE
+  SLIDES
+}
+
+enum NotificationAudience {
+  ALL
+  MEMBERS
+  VOLUNTEERS
+  ADMINS
+  USER
+}
+
+// ============================================================================
+// CORE IDENTITY & PROFILES
+// ============================================================================
+
+model User {
+  id            String   @id @default(cuid())
+  supabaseId    String   @unique
+  email         String   @unique
+  fullName      String
+  phone         String?
+  avatarUrl     String?
+  role          UserRole @default(MEMBER)
+  isActive      Boolean  @default(true)
+  preferredLang String   @default("en")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  member             Member?
+  volunteer          Volunteer?
+  donations          Donation[]
+  eventRegistrations EventRegistration[]
+  enrollments        Enrollment[]
+  notifications      Notification[]
+  announcements      Announcement[]
+  auditLogs          AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model Member {
+  id           String            @id @default(cuid())
+  userId       String            @unique
+  memberCode   String            @unique
+  address      String?
+  city         String?
+  state        String?
+  pincode      String?
+  occupation   String?
+  joinedAt     DateTime?
+  status       ApplicationStatus @default(PENDING)
+  adminRemarks String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@index([status])
+}
+
+model Membership {
+  id          String            @id @default(cuid())
+  memberId    String
+  tier        MembershipTier    @default(ANNUAL)
+  status      ApplicationStatus @default(PENDING)
+  startDate   DateTime?
+  endDate     DateTime?
+  cardNumber  String?           @unique
+  notes       String?
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@index([status])
+}
+
+model Volunteer {
+  id               String            @id @default(cuid())
+  userId           String            @unique
+  volunteerCode    String            @unique
+  skills           String[]
+  availability     String?
+  interests        String[]
+  city             String?
+  bio              String?
+  status           ApplicationStatus @default(PENDING)
+  adminRemarks     String?
+  totalHours       Int               @default(0)
+  certificateCode  String?           @unique
+  certificateReady Boolean           @default(false)
+  approvedAt       DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  treePlantations TreePlantation[]
+
+  @@index([status])
+}
+
+// ============================================================================
+// DONATIONS, PAYMENTS & RECEIPTS
+// ============================================================================
+
+model Donation {
+  id             String         @id @default(cuid())
+  userId         String?
+  projectId      String?
+  donorName      String
+  donorEmail     String
+  donorPhone     String?
+  donorPan       String?
+  amountInPaise  Int
+  currency       String         @default("INR")
+  purpose        String         @default("General Fund")
+  status         DonationStatus @default(PENDING)
+  referenceCode  String         @unique
+  isAnonymous    Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  payment Payment?
+  receipt Receipt?
+
+  @@index([userId])
+  @@index([projectId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  donationId        String        @unique
+  provider          String        @default("RAZORPAY")
+  razorpayOrderId   String        @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+  webhookEventId    String?       @unique
+  status            PaymentStatus @default(CREATED)
+  method            String?
+  rawPayload        Json?
+  verifiedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model Receipt {
+  id            String   @id @default(cuid())
+  donationId    String   @unique
+  receiptNumber String   @unique
+  issuedAt      DateTime @default(now())
+  financialYear String
+  pdfUrl        String?
+  createdAt     DateTime @default(now())
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([receiptNumber])
+}
+
+// ============================================================================
+// PROJECTS, TREE PLANTATION & CAMPAIGNS
+// ============================================================================
+
+model Project {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  titleKn         String?
+  category        String
+  description     String
+  descriptionKn   String?
+  location        String
+  targetTrees     Int           @default(0)
+  treesPlanted    Int           @default(0)
+  targetAmount    Int           @default(0)
+  raisedAmount    Int           @default(0)
+  status          ProjectStatus @default(PLANNED)
+  isApproved      Boolean       @default(false)
+  coverImageUrl   String?
+  images          String[]
+  progressUpdates Json?
+  startDate       DateTime?
+  endDate         DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  treePlantations TreePlantation[]
+  donations       Donation[]
+  campaigns       Campaign[]
+
+  @@index([status, isApproved])
+  @@index([category])
+}
+
+model TreePlantation {
+  id            String   @id @default(cuid())
+  projectId     String
+  volunteerId   String?
+  location      String
+  plantationDate DateTime
+  treesCount    Int
+  species       String[]
+  survivalRate  Int?
+  notes         String?
+  imageUrls     String[]
+  verified      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  volunteer Volunteer? @relation(fields: [volunteerId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([plantationDate])
+}
+
+model Campaign {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  projectId   String?
+  title       String
+  titleKn     String?
+  description String
+  bannerUrl   String?
+  status      ProjectStatus @default(ACTIVE)
+  startDate   DateTime?
+  endDate     DateTime?
+  isPublished Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, status])
+}
+
+// ============================================================================
+// EVENTS & OPTIONAL LUCKY DRAW
+// ============================================================================
+
+model Event {
+  id           String      @id @default(cuid())
+  slug         String      @unique
+  title        String
+  titleKn      String?
+  description  String
+  location     String
+  startDate    DateTime
+  endDate      DateTime?
+  capacity     Int?
+  imageUrl     String?
+  status       EventStatus @default(UPCOMING)
+  isPublished  Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  registrations EventRegistration[]
+  luckyDraws    LuckyDraw[]
+
+  @@index([status, isPublished])
+  @@index([startDate])
+}
+
+model EventRegistration {
+  id         String           @id @default(cuid())
+  eventId    String
+  userId     String?
+  name       String
+  email      String
+  phone      String?
+  roleType   String           @default("ATTENDEE")
+  attendance AttendanceStatus @default(REGISTERED)
+  notes      String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, email])
+  @@index([userId])
+  @@index([attendance])
+}
+
+model LuckyDraw {
+  id                 String    @id @default(cuid())
+  eventId            String?
+  title              String
+  description        String?
+  isEnabled          Boolean   @default(false)
+  legalReviewChecked Boolean   @default(false)
+  enabledByAdminId   String?
+  drawDate           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([isEnabled])
+}
+
+// ============================================================================
+// MEDIA & IMPACT REPORTS
+// ============================================================================
+
+model Gallery {
+  id          String    @id @default(cuid())
+  title       String
+  titleKn     String?
+  category    String
+  mediaType   MediaType @default(PHOTO)
+  mediaUrl    String
+  thumbnailUrl String?
+  caption     String?
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([mediaType, category, isPublished])
+}
+
+model ImpactReport {
+  id          String   @id @default(cuid())
+  title       String
+  titleKn     String?
+  year        String
+  summary     String
+  fileUrl     String
+  coverUrl    String?
+  isPublished Boolean  @default(true)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([year, isPublished])
+}
+
+// ============================================================================
+// AYKON ACADEMY (LMS)
+// ============================================================================
+
+model Course {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  titleKn       String?
+  description   String
+  instructor    String
+  category      String
+  durationLabel String?
+  thumbnailUrl  String?
+  isPublished   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  materials   CourseMaterial[]
+  enrollments Enrollment[]
+
+  @@index([isPublished, category])
+}
+
+model CourseMaterial {
+  id          String       @id @default(cuid())
+  courseId    String
+  title       String
+  type        MaterialType @default(VIDEO)
+  contentUrl  String
+  description String?
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, sortOrder])
+}
+
+model Enrollment {
+  id                 String    @id @default(cuid())
+  courseId           String
+  userId             String
+  progressPercent    Int       @default(0)
+  completedMaterials String[]
+  completedAt        DateTime?
+  certificateCode    String?   @unique
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@index([userId])
+}
+
+// ============================================================================
+// NOTIFICATIONS, ANNOUNCEMENTS, CONTACT & AUDIT LOGS
+// ============================================================================
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String?
+  audience  NotificationAudience @default(USER)
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean              @default(false)
+  pushSent  Boolean              @default(false)
+  createdAt DateTime             @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([audience])
+}
+
+model Announcement {
+  id          String               @id @default(cuid())
+  authorId    String?
+  title       String
+  titleKn     String?
+  body        String
+  bodyKn      String?
+  audience    NotificationAudience @default(ALL)
+  isPublished Boolean              @default(true)
+  publishedAt DateTime             @default(now())
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, audience])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  isResolved Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([isResolved, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entityType, createdAt])
+}
