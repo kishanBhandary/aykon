@@ -38,9 +38,10 @@ export function DonateClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verifiedReceipt, setVerifiedReceipt] = useState<{
-    receiptId: string;
+    receiptId: string | null;
     receiptNumber: string;
     referenceCode: string;
+    ticketNumber?: string | null;
   } | null>(null);
 
   async function handleDonate(e: React.FormEvent) {
@@ -114,6 +115,7 @@ export function DonateClient({
               receiptId: verifyData.receiptId,
               receiptNumber: verifyData.receiptNumber,
               referenceCode: data.referenceCode,
+              ticketNumber: verifyData.ticketNumber ?? null,
             });
           }
           setLoading(false);
@@ -152,6 +154,14 @@ export function DonateClient({
                 <strong className="text-[#133124]">{verifiedReceipt.receiptNumber}</strong>
                 <br />
                 Reference: <strong>{verifiedReceipt.referenceCode}</strong>
+                {verifiedReceipt.ticketNumber && (
+                  <>
+                    <br />
+                    <span className="mt-2 inline-block rounded-xl bg-[#e9f5ec] px-3 py-1 font-mono text-xs font-extrabold text-[#1b4332]">
+                      Lucky Draw Ticket: {verifiedReceipt.ticketNumber}
+                    </span>
+                  </>
+                )}
               </p>
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 {verifiedReceipt.receiptId && (
@@ -173,6 +183,18 @@ export function DonateClient({
                   Make Another Donation
                 </button>
               </div>
+              <p className="pt-2 text-xs text-[#1b4332]">
+                A Member &amp; Donor Portal account has been linked to{" "}
+                <strong>{donorEmail}</strong>.{" "}
+                <a href="/member" className="font-bold underline">
+                  Open Donor Dashboard
+                </a>{" "}
+                or{" "}
+                <a href="/auth/forgot-password" className="font-bold underline">
+                  Set Password
+                </a>
+                .
+              </p>
             </div>
           ) : (
             <form onSubmit={handleDonate} className="space-y-5">

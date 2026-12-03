@@ -134,3 +134,14 @@ export const announcementSchema = z.object({
   audience: z.enum(["ALL", "MEMBERS", "VOLUNTEERS", "ADMINS", "USER"]).default("ALL"),
   sendInAppNotification: z.boolean().default(true),
 });
+
+export const womenSafetyCaseSchema = z.object({
+  reporterName: z.string().trim().max(120).optional(),
+  reporterPhone: z.string().trim().max(20).optional(),
+  reporterEmail: z.string().trim().email("Valid email is required").optional().or(z.literal("")),
+  location: z.string().trim().min(2, "Location is required").max(160),
+  category: z.string().trim().min(2, "Category is required").max(80),
+  urgency: z.enum(["NORMAL", "HIGH", "EMERGENCY"]).default("NORMAL"),
+  description: z.string().trim().min(10, "Please describe the issue (min 10 chars)").max(3000),
+  isAnonymous: z.boolean().default(false),
+});

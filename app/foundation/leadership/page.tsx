@@ -6,8 +6,11 @@ export default function LeadershipPage() {
   return (
     <PageShell
       badge="The Foundation • 03"
+      badgeKn="ಸಂಸ್ಥೆಯ ಬಗ್ಗೆ • 03"
       title="Leadership & Governance"
+      titleKn="ನಾಯಕತ್ವ ಮತ್ತು ಆಡಳಿತ"
       subtitle="Accountable stewardship guiding AYKON FOUNDATION TRUST (R) in Mangalore and beyond."
+      subtitleKn="ಮಂಗಳೂರು ಮತ್ತು ಸುತ್ತಮುತ್ತ ಐಕಾನ್ ಫೌಂಡೇಶನ್ ಟ್ರಸ್ಟ್ (R) ಅನ್ನು ಮುನ್ನಡೆಸುವ ಜವಾಬ್ದಾರಿಯುತ ನಾಯಕತ್ವ."
     >
       <div className="space-y-10">
         <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">

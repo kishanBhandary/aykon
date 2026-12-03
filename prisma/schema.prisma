@@ -90,6 +90,20 @@ enum NotificationAudience {
   USER
 }
 
+enum CaseStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum CaseUrgency {
+  NORMAL
+  HIGH
+  EMERGENCY
+}
+
 // ============================================================================
 // CORE IDENTITY & PROFILES
 // ============================================================================
@@ -115,6 +129,7 @@ model User {
   notifications      Notification[]
   announcements      Announcement[]
   auditLogs          AuditLog[]
+  luckyDrawTickets   LuckyDrawTicket[]
 
   @@index([role])
   @@index([isActive])
@@ -206,10 +221,11 @@ model Donation {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  payment Payment?
-  receipt Receipt?
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  project         Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  payment         Payment?
+  receipt         Receipt?
+  luckyDrawTicket LuckyDrawTicket?
 
   @@index([userId])
   @@index([projectId])
@@ -377,20 +393,46 @@ model EventRegistration {
 }
 
 model LuckyDraw {
-  id                 String    @id @default(cuid())
-  eventId            String?
-  title              String
-  description        String?
-  isEnabled          Boolean   @default(false)
-  legalReviewChecked Boolean   @default(false)
-  enabledByAdminId   String?
-  drawDate           DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id                      String    @id @default(cuid())
+  eventId                 String?
+  title                   String
+  description             String?
+  ticketPriceInr          Int       @default(100)
+  autoIssueOnTreeDonation Boolean   @default(true)
+  isEnabled               Boolean   @default(false)
+  legalReviewChecked      Boolean   @default(false)
+  enabledByAdminId        String?
+  drawDate                DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
-  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  event   Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  tickets LuckyDrawTicket[]
 
   @@index([isEnabled])
+}
+
+model LuckyDrawTicket {
+  id            String   @id @default(cuid())
+  luckyDrawId   String
+  donationId    String?  @unique
+  userId        String?
+  ticketNumber  String   @unique
+  holderName    String
+  holderEmail   String
+  holderPhone   String?
+  sourceType    String   @default("TREE_DONATION")
+  amountInPaise Int
+  isWinner      Boolean  @default(false)
+  issuedAt      DateTime @default(now())
+
+  luckyDraw LuckyDraw @relation(fields: [luckyDrawId], references: [id], onDelete: Cascade)
+  donation  Donation? @relation(fields: [donationId], references: [id], onDelete: SetNull)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([luckyDrawId])
+  @@index([holderEmail])
+  @@index([isWinner])
 }
 
 // ============================================================================
@@ -553,4 +595,25 @@ model AuditLog {
 
   @@index([actorId])
   @@index([entityType, createdAt])
+}
+
+model WomenSafetyCase {
+  id            String      @id @default(cuid())
+  caseCode      String      @unique
+  reporterName  String?
+  reporterPhone String?
+  reporterEmail String?
+  location      String
+  category      String
+  urgency       CaseUrgency @default(NORMAL)
+  description   String
+  isAnonymous   Boolean     @default(false)
+  status        CaseStatus  @default(SUBMITTED)
+  adminNotes    String?
+  assignedTo    String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([status, urgency])
+  @@index([createdAt])
 }

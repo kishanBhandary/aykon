@@ -46,8 +46,11 @@ export default function FoundationPage() {
   return (
     <PageShell
       badge="The Foundation"
+      badgeKn="ಸಂಸ್ಥೆಯ ಬಗ್ಗೆ"
       title="AYKON Foundation Trust (R)"
+      titleKn="ಐಕಾನ್ ಫೌಂಡೇಶನ್ ಟ್ರಸ್ಟ್ (R)"
       subtitle="One Earth • One Family • One Future — Building a sustainable, compassionate society through environmental action, education, and community welfare."
+      subtitleKn="ಒಂದು ಭೂಮಿ • ಒಂದು ಕುಟುಂಬ • ಒಂದು ಭವಿಷ್ಯ — ಪರಿಸರ ಕ್ರಮ, ಶಿಕ್ಷಣ ಮತ್ತು ಸಮುದಾಯ ಕಲ್ಯಾಣದ ಮೂಲಕ ಸುಸ್ಥಿರ ಸಮಾಜ ನಿರ್ಮಾಣ."
     >
       <div className="space-y-16">
         <section id="story" className="grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:items-start">

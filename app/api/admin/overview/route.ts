@@ -29,6 +29,8 @@ export async function GET(request: NextRequest) {
       announcements,
       auditLogs,
       luckyDraws,
+      womenCases,
+      luckyDrawTickets,
     ] = await Promise.all([
       prisma.member.count(),
       prisma.volunteer.count(),
@@ -75,6 +77,15 @@ export async function GET(request: NextRequest) {
         take: 40,
       }),
       prisma.luckyDraw.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.womenSafetyCase.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
+      prisma.luckyDrawTicket.findMany({
+        include: {
+          luckyDraw: { select: { title: true } },
+          donation: { select: { referenceCode: true } },
+        },
+        orderBy: { issuedAt: "desc" },
+        take: 100,
+      }),
     ]);
 
     return NextResponse.json({
@@ -98,6 +109,8 @@ export async function GET(request: NextRequest) {
       announcements,
       auditLogs,
       luckyDraws,
+      womenCases,
+      luckyDrawTickets,
     });
   } catch (err) {
     if (err instanceof AuthError) {

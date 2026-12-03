@@ -25,7 +25,7 @@ type MegaItem = {
 };
 
 export function Navbar() {
-  const { lang, setLang, t } = useLanguage();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -57,6 +57,7 @@ export function Navbar() {
         { label: t.nav.socialWelfare, href: "/initiatives/social-welfare" },
         { label: t.nav.education, href: "/initiatives/education" },
         { label: t.nav.communityDevelopment, href: "/initiatives/community-development" },
+        { label: t.nav.womenSafety, href: "/women-empowerment" },
       ],
     },
     involved: {
@@ -65,6 +66,7 @@ export function Navbar() {
         { label: t.nav.becomeMember, href: "/membership" },
         { label: t.nav.volunteerWithUs, href: "/volunteer" },
         { label: t.nav.eventsCampaigns, href: "/events" },
+        { label: t.nav.luckyDrawTickets, href: "/lucky-draw" },
         { label: t.nav.becomePartner, href: "/partners" },
       ],
     },
@@ -116,7 +118,7 @@ export function Navbar() {
                 aria-label="Go back"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back</span>
+                <span>{t.nav.back}</span>
               </button>
             )}
             <Link href="/" className="flex shrink-0 items-center">
@@ -187,31 +189,6 @@ export function Navbar() {
 
           {/* Right Pill Actions */}
           <div className="hidden shrink-0 items-center gap-2.5 xl:flex">
-            <div
-              className="inline-flex items-center rounded-full border border-[#dcece3] bg-white/90 p-1 text-xs font-bold text-[#1b4332] shadow-sm backdrop-blur"
-              role="group"
-              aria-label="Language switcher"
-            >
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                className={`rounded-full px-3 py-1 transition ${
-                  lang === "en" ? "bg-[#f3faf5] text-[#1b4332]" : "text-[#3f6b56] hover:text-[#1b4332]"
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("kn")}
-                className={`rounded-full px-3 py-1 transition ${
-                  lang === "kn" ? "bg-[#f3faf5] text-[#1b4332]" : "text-[#3f6b56] hover:text-[#1b4332]"
-                }`}
-              >
-                ಕನ್ನಡ
-              </button>
-            </div>
-
             <div className="relative">
               <button
                 type="button"
@@ -255,7 +232,7 @@ export function Navbar() {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#3f6b56] hover:bg-[#f4f9f4]"
                     >
                       <ShieldCheck className="h-4 w-4" />
-                      Sign In
+                      {t.nav.signIn}
                     </Link>
                     <Link
                       href="/auth/register"
@@ -271,22 +248,24 @@ export function Navbar() {
             </div>
 
             <Link
-              href="/donate"
+              href="/women-empowerment"
               style={{ color: "#ffffff" }}
-              className="inline-flex items-center rounded-full bg-[#1b4332] px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#245940]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#245940]"
             >
-              {t.brand.donateShort}
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{t.nav.womenSafety}</span>
             </Link>
           </div>
 
           {/* Mobile Actions */}
           <div className="flex items-center gap-2 xl:hidden">
             <Link
-              href="/donate"
+              href="/women-empowerment"
               style={{ color: "#ffffff" }}
-              className="inline-flex items-center rounded-full bg-[#1b4332] px-3.5 py-2 text-xs font-bold text-white shadow-sm"
+              className="inline-flex items-center gap-1 rounded-full bg-[#1b4332] px-3.5 py-2 text-xs font-bold text-white shadow-sm"
             >
-              {t.brand.donateShort}
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{t.nav.womenSafety}</span>
             </Link>
             <button
               type="button"
@@ -326,7 +305,7 @@ export function Navbar() {
                     aria-label="Back in menu"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back</span>
+                    <span>{t.nav.back}</span>
                   </button>
                   <Image src="/logo.png" alt="AYKON logo" width={44} height={44} className="h-9 w-auto" />
                   <span className="text-sm font-extrabold text-[#133124]">AYKON TRUST</span>
@@ -342,6 +321,14 @@ export function Navbar() {
               </div>
 
               <div className="mt-4 flex flex-col gap-2">
+                <Link
+                  href="/women-empowerment"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 rounded-xl border border-[#c6e5d3] bg-[#e9f5ec] px-4 py-3 text-sm font-bold text-[#133124]"
+                >
+                  <ShieldCheck className="h-4 w-4 text-[#1b4332]" />
+                  <span>{t.nav.womenSafetyRaise}</span>
+                </Link>
                 {navGroups.map((group) => (
                   <div key={group.id} className="rounded-xl bg-[#f7fcf8]">
                     {group.mega ? (
@@ -408,27 +395,7 @@ export function Navbar() {
                     {t.nav.volunteerLogin}
                   </Link>
                 </div>
-                <div className="flex items-center justify-between pt-2">
-                  <div className="inline-flex items-center rounded-full border border-[#c6e5d3] bg-[#f4f9f4] p-1 text-xs font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setLang("en")}
-                      className={`rounded-full px-3 py-1 ${
-                        lang === "en" ? "bg-[#1b4332] text-white" : "text-[#1b4332]"
-                      }`}
-                    >
-                      EN
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLang("kn")}
-                      className={`rounded-full px-3 py-1 ${
-                        lang === "kn" ? "bg-[#1b4332] text-white" : "text-[#1b4332]"
-                      }`}
-                    >
-                      ಕನ್ನಡ
-                    </button>
-                  </div>
+                <div className="flex items-center justify-end pt-2">
                   <Link
                     href="/donate"
                     onClick={() => setMobileOpen(false)}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { ShieldAlert } from "lucide-react";
@@ -53,17 +54,18 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#133124] px-4">
-      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white p-8 shadow-2xl">
-        <div className="flex items-center gap-2.5 text-[#1b4332]">
-          <ShieldAlert className="h-6 w-6" />
-          <h1 className="text-xl font-extrabold">AYKON Administration</h1>
+    <div className="flex min-h-screen items-center justify-center bg-[#f7fcf8] px-4 py-12 text-[#133124]">
+      <div className="w-full max-w-md rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-6">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#40916c]">
+            Administration
+          </p>
+          <h1 className="mt-1.5 text-2xl font-extrabold text-[#133124]">
+            Admin Portal Sign In
+          </h1>
         </div>
-        <p className="mt-2 text-xs text-[#1b4332]">
-          Protected governance access. Server-verified ADMIN role required.
-        </p>
 
-        <form onSubmit={handleAdminSignIn} className="mt-6 space-y-4">
+        <form onSubmit={handleAdminSignIn} className="space-y-4">
           <div>
             <label className="text-xs font-bold text-[#1b4332]">Admin Email</label>
             <input
@@ -85,6 +87,15 @@ export default function AdminLoginPage() {
             />
           </div>
 
+          <div className="flex justify-end">
+            <Link
+              href="/auth/forgot-password"
+              className="text-xs font-semibold text-[#1b4332] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
               {error}
@@ -94,8 +105,9 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-[#1b4332] py-3 text-sm font-bold text-white"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1b4332] py-3 text-sm font-bold text-white transition hover:bg-[#245940] disabled:opacity-60"
           >
+            <ShieldAlert className="h-4 w-4" />
             {loading ? "Verifying..." : "Sign In to Admin Console"}
           </button>
         </form>

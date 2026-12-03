@@ -8,6 +8,8 @@ import {
   getRazorpayPublicKeyId,
   isRazorpayConfigured,
 } from "@/lib/razorpay";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { maskPan } from "@/lib/crypto";
 import { createDonationOrderSchema } from "@/lib/validations/schemas";
 
 export async function POST(request: NextRequest) {
@@ -59,17 +61,74 @@ export async function POST(request: NextRequest) {
     });
 
     let donationId: string | null = null;
+    let accountCreated = false;
+
     if (isDatabaseConfigured()) {
       try {
-        const user = await getCurrentUser(request);
+        const currentUser = await getCurrentUser(request);
+        let targetUserId = currentUser?.id ?? null;
+        const normalizedEmail = parsed.data.donorEmail.toLowerCase();
+
+        // Auto-create or link donor's Member account when donating
+        if (!targetUserId) {
+          let existingUser = await prisma.user.findUnique({
+            where: { email: normalizedEmail },
+          });
+
+          if (!existingUser) {
+            let supabaseId = `pending_${crypto.randomUUID()}`;
+            try {
+              const adminSupabase = createAdminSupabaseClient();
+              const tempPassword = crypto.randomBytes(16).toString("hex");
+              const { data: createdAuth } = await adminSupabase.auth.admin.createUser({
+                email: normalizedEmail,
+                password: tempPassword,
+                email_confirm: true,
+                user_metadata: {
+                  fullName: parsed.data.donorName,
+                  phone: parsed.data.donorPhone || "",
+                  accountType: "MEMBER",
+                },
+              });
+              if (createdAuth?.user?.id) {
+                supabaseId = createdAuth.user.id;
+                accountCreated = true;
+              }
+            } catch {
+              // Supabase service role key optional; DB record still created cleanly
+            }
+
+            const memberCode = `AYK-MEM-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+            existingUser = await prisma.user.create({
+              data: {
+                supabaseId,
+                email: normalizedEmail,
+                fullName: parsed.data.donorName,
+                phone: parsed.data.donorPhone || null,
+                role: "MEMBER",
+                member: {
+                  create: {
+                    memberCode,
+                    status: "APPROVED",
+                    joinedAt: new Date(),
+                  },
+                },
+              },
+            });
+            accountCreated = true;
+          }
+
+          targetUserId = existingUser.id;
+        }
+
         const donation = await prisma.donation.create({
           data: {
-            userId: user?.id ?? null,
+            userId: targetUserId,
             projectId: parsed.data.projectId || null,
             donorName: parsed.data.donorName,
-            donorEmail: parsed.data.donorEmail,
+            donorEmail: normalizedEmail,
             donorPhone: parsed.data.donorPhone || null,
-            donorPan: parsed.data.donorPan || null,
+            donorPan: maskPan(parsed.data.donorPan),
             amountInPaise,
             currency: "INR",
             purpose: parsed.data.purpose,
@@ -93,6 +152,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       donationId,
+      accountCreated,
       referenceCode,
       orderId: order.id,
       order_id: order.id,

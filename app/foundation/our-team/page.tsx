@@ -24,8 +24,11 @@ export default function OurTeamPage() {
   return (
     <PageShell
       badge="The Foundation • 04"
+      badgeKn="ಸಂಸ್ಥೆಯ ಬಗ್ಗೆ • 04"
       title="Our Team & Community"
+      titleKn="ನಮ್ಮ ತಂಡ ಮತ್ತು ಸಮುದಾಯ"
       subtitle="People-led action powered by coordinators, members, educators, and verified volunteers."
+      subtitleKn="ಸಂಯೋಜಕರು, ಸದಸ್ಯರು, ಶಿಕ್ಷಕರು ಮತ್ತು ದೃಢೀಕೃತ ಸ್ವಯಂಸೇವಕರಿಂದ ನಡೆಯುವ ಜನ-ಕೇಂದ್ರಿತ ಕಾರ್ಯ."
     >
       <div className="space-y-10">
         <div className="grid gap-6 md:grid-cols-3">

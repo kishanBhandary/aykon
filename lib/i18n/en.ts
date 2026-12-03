@@ -38,6 +38,11 @@ export const en = {
     memberLogin: "Member Portal",
     volunteerLogin: "Volunteer Portal",
     register: "Register",
+    signIn: "Sign In",
+    back: "Back",
+    womenSafety: "Women Safety",
+    womenSafetyRaise: "Women Safety • Raise Case",
+    luckyDrawTickets: "Lucky Draw Tickets",
   },
   home: {
     missionTitle: "Our Mission",

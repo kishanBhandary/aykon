@@ -1,43 +1,67 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { AuthError, requireUser } from "@/lib/auth";
+import { UserRole } from "@prisma/client";
+import { AuthError, requireRole } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { membershipApplicationSchema } from "@/lib/validations/schemas";
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireUser(request);
+    const user = await requireRole([UserRole.MEMBER, UserRole.ADMIN], request);
     if (!isDatabaseConfigured()) {
       return NextResponse.json({ error: "Database not configured" }, { status: 503 });
     }
 
-    const [member, donations, eventRegistrations, notifications] = await Promise.all([
-      prisma.member.findUnique({
-        where: { userId: user.id },
-        include: { memberships: { orderBy: { createdAt: "desc" } } },
-      }),
-      prisma.donation.findMany({
-        where: { userId: user.id },
-        include: { receipt: true, project: { select: { title: true } } },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.eventRegistration.findMany({
-        where: { userId: user.id },
-        include: { event: true },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.notification.findMany({
-        where: { OR: [{ userId: user.id }, { audience: "ALL" }, { audience: "MEMBERS" }] },
-        orderBy: { createdAt: "desc" },
-        take: 20,
-      }),
-    ]);
+    const [member, donations, luckyDrawTickets, eventRegistrations, notifications] =
+      await Promise.all([
+        prisma.member.findUnique({
+          where: { userId: user.id },
+          include: { memberships: { orderBy: { createdAt: "desc" } } },
+        }),
+        prisma.donation.findMany({
+          where: { OR: [{ userId: user.id }, { donorEmail: user.email }] },
+          include: {
+            receipt: true,
+            luckyDrawTicket: { select: { ticketNumber: true, isWinner: true } },
+            project: {
+              select: {
+                id: true,
+                title: true,
+                location: true,
+                category: true,
+                treesPlanted: true,
+                targetTrees: true,
+                status: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.luckyDrawTicket.findMany({
+          where: { OR: [{ userId: user.id }, { holderEmail: user.email }] },
+          include: {
+            luckyDraw: { select: { title: true, drawDate: true } },
+          },
+          orderBy: { issuedAt: "desc" },
+        }),
+        prisma.eventRegistration.findMany({
+          where: { userId: user.id },
+          include: { event: true },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.notification.findMany({
+          where: { OR: [{ userId: user.id }, { audience: "ALL" }, { audience: "MEMBERS" }] },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        }),
+      ]);
 
     return NextResponse.json({
       user,
       member,
       donations,
+      luckyDrawTickets,
       eventRegistrations,
       notifications,
     });
@@ -51,7 +75,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireUser(request);
+    const user = await requireRole([UserRole.MEMBER, UserRole.ADMIN], request);
     if (!isDatabaseConfigured()) {
       return NextResponse.json({ error: "Database not configured" }, { status: 503 });
     }
@@ -114,7 +138,7 @@ const accountSettingsSchema = z.object({
 
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await requireUser(request);
+    const user = await requireRole([UserRole.MEMBER, UserRole.ADMIN], request);
     if (!isDatabaseConfigured()) {
       return NextResponse.json({ error: "Database not configured" }, { status: 503 });
     }

@@ -44,8 +44,11 @@ export default function OurValuesPage() {
   return (
     <PageShell
       badge="The Foundation • 05"
+      badgeKn="ಸಂಸ್ಥೆಯ ಬಗ್ಗೆ • 05"
       title="Our 6 Core Values"
+      titleKn="ನಮ್ಮ 6 ಮೂಲ ಮೌಲ್ಯಗಳು"
       subtitle="The ethical foundation behind every drive, partnership, and report at AYKON FOUNDATION TRUST (R)."
+      subtitleKn="ಐಕಾನ್ ಫೌಂಡೇಶನ್ ಟ್ರಸ್ಟ್ (R) ನ ಪ್ರತಿಯೊಂದು ಅಭಿಯಾನ, ಪಾಲುದಾರಿಕೆ ಮತ್ತು ವರದಿಯ ಹಿಂದಿನ ನೈತಿಕ ತಳಹದಿ."
     >
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {sixValues.map((val) => {

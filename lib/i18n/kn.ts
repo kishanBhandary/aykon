@@ -40,6 +40,11 @@ export const kn: TranslationDict = {
     memberLogin: "ಸದಸ್ಯರ ಪೋರ್ಟಲ್",
     volunteerLogin: "ಸ್ವಯಂಸೇವಕರ ಪೋರ್ಟಲ್",
     register: "ನೋಂದಣಿ",
+    signIn: "ಸೈನ್ ಇನ್",
+    back: "ಹಿಂದೆ",
+    womenSafety: "ಮಹಿಳಾ ಸುರಕ್ಷತೆ",
+    womenSafetyRaise: "ಮಹಿಳಾ ಸುರಕ್ಷತೆ • ದೂರು ದಾಖಲಿಸಿ",
+    luckyDrawTickets: "ಲಕ್ಕಿ ಡ್ರಾ ಟಿಕೆಟ್‌ಗಳು",
   },
   home: {
     missionTitle: "ನಮ್ಮ ಧ್ಯೇಯ",

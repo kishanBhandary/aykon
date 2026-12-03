@@ -6,8 +6,11 @@ export default function VisionMissionPage() {
   return (
     <PageShell
       badge="The Foundation • 02"
+      badgeKn="ಸಂಸ್ಥೆಯ ಬಗ್ಗೆ • 02"
       title="Vision & Mission"
+      titleKn="ದೃಷ್ಟಿ ಮತ್ತು ಧ್ಯೇಯ"
       subtitle="Our guiding purpose: One Earth • One Family • One Future."
+      subtitleKn="ನಮ್ಮ ಮಾರ್ಗದರ್ಶಿ ಉದ್ದೇಶ: ಒಂದು ಭೂಮಿ • ಒಂದು ಕುಟುಂಬ • ಒಂದು ಭವಿಷ್ಯ."
     >
       <div className="space-y-12">
         <div className="grid gap-8 md:grid-cols-2">

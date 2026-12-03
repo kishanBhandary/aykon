@@ -65,28 +65,40 @@ export async function getCurrentUser(request?: NextRequest): Promise<AuthUser | 
   });
 
   if (!dbUser) {
-    // Provision user record safely; never allow ADMIN role from client metadata.
-    const requestedType = supaUser.user_metadata?.accountType;
-    const safeInitialRole: UserRole =
-      requestedType === "VOLUNTEER" ? UserRole.VOLUNTEER : UserRole.MEMBER;
-    const fullName =
-      typeof supaUser.user_metadata?.fullName === "string" &&
-      supaUser.user_metadata.fullName.trim().length > 0
-        ? supaUser.user_metadata.fullName.trim()
-        : supaUser.email.split("@")[0];
-
-    dbUser = await prisma.user.create({
-      data: {
-        supabaseId: supaUser.id,
-        email: supaUser.email.toLowerCase(),
-        fullName,
-        phone:
-          typeof supaUser.user_metadata?.phone === "string"
-            ? supaUser.user_metadata.phone
-            : null,
-        role: safeInitialRole,
-      },
+    // Check if an account was auto-created on donation with this email
+    const existingByEmail = await prisma.user.findUnique({
+      where: { email: supaUser.email.toLowerCase() },
     });
+
+    if (existingByEmail) {
+      dbUser = await prisma.user.update({
+        where: { id: existingByEmail.id },
+        data: { supabaseId: supaUser.id },
+      });
+    } else {
+      // Provision user record safely; never allow ADMIN role from client metadata.
+      const requestedType = supaUser.user_metadata?.accountType;
+      const safeInitialRole: UserRole =
+        requestedType === "VOLUNTEER" ? UserRole.VOLUNTEER : UserRole.MEMBER;
+      const fullName =
+        typeof supaUser.user_metadata?.fullName === "string" &&
+        supaUser.user_metadata.fullName.trim().length > 0
+          ? supaUser.user_metadata.fullName.trim()
+          : supaUser.email.split("@")[0];
+
+      dbUser = await prisma.user.create({
+        data: {
+          supabaseId: supaUser.id,
+          email: supaUser.email.toLowerCase(),
+          fullName,
+          phone:
+            typeof supaUser.user_metadata?.phone === "string"
+              ? supaUser.user_metadata.phone
+              : null,
+          role: safeInitialRole,
+        },
+      });
+    }
   }
 
   if (!dbUser.isActive) {

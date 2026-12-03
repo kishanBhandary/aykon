@@ -10,6 +10,7 @@ type LanguageContextValue = {
   lang: Language;
   setLang: (lang: Language) => void;
   toggleLang: () => void;
+  pick: (enText: string, knText: string) => string;
   t: TranslationDict;
 };
 
@@ -17,33 +18,20 @@ const LanguageContext = createContext<LanguageContextValue>({
   lang: "en",
   setLang: () => {},
   toggleLang: () => {},
+  pick: (enText) => enText,
   t: en,
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Language>("en");
+  const [lang] = useState<Language>("en");
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem("aykon_lang");
-    if (saved === "kn" || saved === "en") {
-      setLangState(saved);
-    }
-  }, []);
-
-  const setLang = (next: Language) => {
-    setLangState(next);
-    window.localStorage.setItem("aykon_lang", next);
-    document.cookie = `aykon_lang=${next}; path=/; max-age=31536000; SameSite=Lax`;
-  };
-
-  const toggleLang = () => {
-    setLang(lang === "en" ? "kn" : "en");
-  };
-
-  const t = lang === "kn" ? kn : en;
+  const setLang = () => {};
+  const toggleLang = () => {};
+  const t = en;
+  const pick = (enText: string) => enText;
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang, toggleLang, t }}>
+    <LanguageContext.Provider value={{ lang, setLang, toggleLang, pick, t }}>
       {children}
     </LanguageContext.Provider>
   );

@@ -44,74 +44,109 @@ const coreValues = [
   {
     num: "01",
     title: "Respect for Nature",
+    titleKn: "ಪ್ರಕೃತಿಗೆ ಗೌರವ",
     description: "Recognising the importance of ecosystems, trees, water, and biodiversity.",
+    descriptionKn: "ಪರಿಸರ ವ್ಯವಸ್ಥೆಗಳು, ಮರಗಳು, ನೀರು ಮತ್ತು ಜೀವವೈವಿಧ್ಯದ ಮಹತ್ವವನ್ನು ಗುರುತಿಸುವುದು.",
     icon: Leaf,
   },
   {
     num: "02",
     title: "Humanity & Inclusion",
+    titleKn: "ಮಾನವೀಯತೆ ಮತ್ತು ಒಳಗೊಳ್ಳುವಿಕೆ",
     description: "Welcoming people across backgrounds and differences.",
+    descriptionKn: "ಎಲ್ಲಾ ಹಿನ್ನೆಲೆ ಮತ್ತು ವ್ಯತ್ಯಾಸಗಳ ಜನರನ್ನು ಸ್ವಾಗತಿಸುವುದು.",
     icon: Heart,
   },
   {
     num: "03",
     title: "Integrity",
+    titleKn: "ಸಮಗ್ರತೆ ಮತ್ತು ಪ್ರಾಮಾಣಿಕತೆ",
     description: "Acting honestly and communicating responsibly.",
+    descriptionKn: "ಪ್ರಾಮಾಣಿಕವಾಗಿ ಕಾರ್ಯನಿರ್ವಹಿಸುವುದು ಮತ್ತು ಜವಾಬ್ದಾರಿಯುತವಾಗಿ ಸಂವಹನ ನಡೆಸುವುದು.",
     icon: ShieldCheck,
   },
   {
     num: "04",
     title: "Participation",
+    titleKn: "ಭಾಗವಹಿಸುವಿಕೆ",
     description: "Encouraging volunteers, youth, communities, and institutions to contribute.",
+    descriptionKn: "ಸ್ವಯಂಸೇವಕರು, ಯುವಕರು, ಸಮುದಾಯಗಳು ಮತ್ತು ಸಂಸ್ಥೆಗಳನ್ನು ಕೊಡುಗೆ ನೀಡಲು ಪ್ರೋತ್ಸಾಹಿಸುವುದು.",
     icon: Users,
   },
   {
     num: "05",
     title: "Transparency",
+    titleKn: "ಪಾರದರ್ಶಕತೆ",
     description: "Maintaining proper records and reporting activities and use of funds.",
+    descriptionKn: "ಸರಿಯಾದ ದಾಖಲೆಗಳನ್ನು ನಿರ್ವಹಿಸುವುದು ಮತ್ತು ಚಟುವಟಿಕೆಗಳು ಹಾಗೂ ನಿಧಿ ಬಳಕೆಯನ್ನು ವರದಿ ಮಾಡುವುದು.",
     icon: Eye,
   },
   {
     num: "06",
     title: "Long-Term Thinking",
+    titleKn: "ದೀರ್ಘಕಾಲೀನ ಚಿಂತನೆ",
     description: "Supporting initiatives designed for sustained impact.",
+    descriptionKn: "ನಿರಂತರ ಪರಿಣಾಮಕ್ಕಾಗಿ ವಿನ್ಯಾಸಗೊಳಿಸಲಾದ ಉಪಕ್ರಮಗಳನ್ನು ಬೆಂಬಲಿಸುವುದು.",
     icon: Sprout,
   },
 ];
 
 const focusAreas = [
-  "Nature Protection & Conservation",
-  "Tree Plantation & Green Initiatives",
-  "Environmental Awareness",
-  "Sustainable Mobility & Practices",
-  "Youth Participation",
-  "Women Empowerment",
-  "Community Welfare",
-  "Health, Wellness & Education",
+  { en: "Nature Protection & Conservation", kn: "ಪ್ರಕೃತಿ ರಕ್ಷಣೆ ಮತ್ತು ಸಂರಕ್ಷಣೆ" },
+  { en: "Tree Plantation & Green Initiatives", kn: "ಸಸಿ ನೆಡುವಿಕೆ ಮತ್ತು ಹಸಿರು ಉಪಕ್ರಮಗಳು" },
+  { en: "Environmental Awareness", kn: "ಪರಿಸರ ಜಾಗೃತಿ" },
+  { en: "Sustainable Mobility & Practices", kn: "ಸುಸ್ಥಿರ ಚಲನಶೀಲತೆ ಮತ್ತು ಅಭ್ಯಾಸಗಳು" },
+  { en: "Youth Participation", kn: "ಯುವಜನರ ಭಾಗವಹಿಸುವಿಕೆ" },
+  { en: "Women Empowerment", kn: "ಮಹಿಳಾ ಸಬಲೀಕರಣ" },
+  { en: "Community Welfare", kn: "ಸಮುದಾಯ ಕಲ್ಯಾಣ" },
+  { en: "Health, Wellness & Education", kn: "ಆರೋಗ್ಯ, ಯೋಗಕ್ಷೇಮ ಮತ್ತು ಶಿಕ್ಷಣ" },
 ];
 
 const proposedProgrammes = [
-  { title: "AYKON Green Movement", href: "/initiatives" },
-  { title: "Green Karnataka / Green India Initiatives", href: "/projects" },
-  { title: "Tree Retreat & Nature Spaces", href: "/initiatives" },
-  { title: "AYKON Green Leaders", href: "/volunteer" },
-  { title: "Youth & Volunteer Programmes", href: "/volunteer" },
-  { title: "Women Empowerment Initiatives", href: "/initiatives#social-welfare" },
-  { title: "Community Welfare Projects", href: "/initiatives#social-welfare" },
-  { title: "AYKON Academy (Learning & Awareness Platform)", href: "/academy" },
-  { title: "AYKON Studios (Creative Media Initiative)", href: "/media/gallery" },
+  { title: "AYKON Green Movement", titleKn: "ಐಕಾನ್ ಹಸಿರು ಆಂದೋಲನ", href: "/initiatives" },
+  {
+    title: "Green Karnataka / Green India Initiatives",
+    titleKn: "ಹಸಿರು ಕರ್ನಾಟಕ / ಹಸಿರು ಭಾರತ ಉಪಕ್ರಮಗಳು",
+    href: "/projects",
+  },
+  { title: "Tree Retreat & Nature Spaces", titleKn: "ಟ್ರೀ ರಿಟ್ರೀಟ್ ಮತ್ತು ಪ್ರಕೃತಿ ತಾಣಗಳು", href: "/initiatives" },
+  { title: "AYKON Green Leaders", titleKn: "ಐಕಾನ್ ಹಸಿರು ನಾಯಕರು", href: "/volunteer" },
+  { title: "Youth & Volunteer Programmes", titleKn: "ಯುವ ಮತ್ತು ಸ್ವಯಂಸೇವಕ ಕಾರ್ಯಕ್ರಮಗಳು", href: "/volunteer" },
+  {
+    title: "Women Empowerment Initiatives",
+    titleKn: "ಮಹಿಳಾ ಸಬಲೀಕರಣ ಮತ್ತು ಸುರಕ್ಷತಾ ಉಪಕ್ರಮಗಳು",
+    href: "/women-empowerment",
+  },
+  {
+    title: "Community Welfare Projects",
+    titleKn: "ಸಮುದಾಯ ಕಲ್ಯಾಣ ಯೋಜನೆಗಳು",
+    href: "/initiatives/social-welfare",
+  },
+  {
+    title: "AYKON Academy (Learning & Awareness Platform)",
+    titleKn: "ಐಕಾನ್ ಅಕಾಡೆಮಿ (ಕಲಿಕೆ ಮತ್ತು ಜಾಗೃತಿ ವೇದಿಕೆ)",
+    href: "/academy",
+  },
+  {
+    title: "AYKON Studios (Creative Media Initiative)",
+    titleKn: "ಐಕಾನ್ ಸ್ಟುಡಿಯೋಸ್ (ಸೃಜನಶೀಲ ಮಾಧ್ಯಮ ಉಪಕ್ರಮ)",
+    href: "/media/gallery",
+  },
 ];
 
 const longTermConcepts = [
-  "Tree plantation zones & legacy forest",
-  "Nature trails & environmental learning spaces",
-  "Meditation & wellness facilities",
-  "Ayurveda & naturopathy (subject to qualified partners & approvals)",
-  "Eco-friendly accommodation & community dining",
-  "Organic farming & demonstration gardens",
-  "Tree of Life concept",
-  "7 Chakra pathway",
-  "Environmental awareness plaza",
+  { en: "Meditation and wellness centre.", kn: "ಧ್ಯಾನ ಮತ್ತು ಯೋಗಕ್ಷೇಮ ಕೇಂದ್ರ." },
+  { en: "Tree Retreat Temple and sacred tree conservation.", kn: "ಟ್ರೀ ರಿಟ್ರೀಟ್ ದೇವಾಲಯ ಮತ್ತು ಪವಿತ್ರ ಮರಗಳ ಸಂರಕ್ಷಣೆ." },
+  { en: "One Earth Plaza celebrating humanity and unity.", kn: "ಮಾನವೀಯತೆ ಮತ್ತು ಏಕತೆಯನ್ನು ಆಚರಿಸುವ ಒನ್ ಅರ್ಥ್ ಪ್ಲಾಜಾ." },
+  { en: "Organic farming and medicinal plant gardens.", kn: "ಸಾವಯವ ಕೃಷಿ ಮತ್ತು ಔಷಧೀಯ ಸಸ್ಯ ತೋಟಗಳು." },
+  { en: "Ayurveda and naturopathy wellness facilities.", kn: "ಆಯುರ್ವೇದ ಮತ್ತು ಪ್ರಕೃತಿ ಚಿಕಿತ್ಸಾ ಸೌಲಭ್ಯಗಳು." },
+  { en: "Eco-friendly accommodation and nature retreats.", kn: "ಪರಿಸರ ಸ್ನೇಹಿ ವಸತಿ ಮತ್ತು ಪ್ರಕೃತಿ ವಿಶ್ರಾಂತಿ ತಾಣಗಳು." },
+  { en: "Peace and meditation spaces.", kn: "ಶಾಂತಿ ಮತ್ತು ಧ್ಯಾನದ ಸ್ಥಳಗಳು." },
+  { en: "Water conservation and natural landscaping.", kn: "ಜಲ ಸಂರಕ್ಷಣೆ ಮತ್ತು ನೈಸರ್ಗಿಕ ಭೂದೃಶ್ಯ." },
+  { en: "Environmental research and educational facilities.", kn: "ಪರಿಸರ ಸಂಶೋಧನೆ ಮತ್ತು ಶೈಕ್ಷಣಿಕ ಸೌಲಭ್ಯಗಳು." },
+  { en: "Animal care and indigenous breed conservation.", kn: "ಪ್ರಾಣಿ ಆರೈಕೆ ಮತ್ತು ದೇಶೀಯ ತಳಿ ಸಂರಕ್ಷಣೆ." },
+  { en: "Nature trails and biodiversity conservation.", kn: "ಪ್ರಕೃತಿ ಹಾದಿಗಳು ಮತ್ತು ಜೀವವೈವಿಧ್ಯ ಸಂರಕ್ಷಣೆ." },
+  { en: "Community dining and educational programmes.", kn: "ಸಮುದಾಯ ಭೋಜನ ಮತ್ತು ಶೈಕ್ಷಣಿಕ ಕಾರ್ಯಕ್ರಮಗಳು." },
 ];
 
 export function HomeClient({
@@ -120,17 +155,33 @@ export function HomeClient({
   stats: HomeStats;
   featuredProjects: FeaturedProject[];
 }) {
-  const { lang, t } = useLanguage();
+  const { lang, pick, t } = useLanguage();
   const [showAllValues, setShowAllValues] = useState(false);
   const [initiativeTab, setInitiativeTab] = useState<
     "active" | "focus" | "proposed" | "vision"
   >("active");
 
   const trustHighlights = [
-    { title: "Registered Trust", detail: "Reg. No: MGT-4-00268-2026-27", icon: FileCheck2 },
-    { title: "Active Initiative", detail: "Nature-Protection Drive", icon: TreePine },
-    { title: "Headquarters", detail: "Mangalore, Karnataka", icon: MapPin },
-    { title: "Accountability", detail: "Transparent & Verified Reporting", icon: ShieldCheck },
+    {
+      title: pick("Registered Trust", "ನೋಂದಾಯಿತ ಟ್ರಸ್ಟ್"),
+      detail: pick("Reg. No: MGT-4-00268-2026-27", "ನೋಂದಣಿ ಸಂಖ್ಯೆ: MGT-4-00268-2026-27"),
+      icon: FileCheck2,
+    },
+    {
+      title: pick("Active Initiative", "ಸಕ್ರಿಯ ಉಪಕ್ರಮ"),
+      detail: pick("Nature-Protection Drive", "ಪ್ರಕೃತಿ-ರಕ್ಷಣಾ ಅಭಿಯಾನ"),
+      icon: TreePine,
+    },
+    {
+      title: pick("Headquarters", "ಮುಖ್ಯ ಕಚೇರಿ"),
+      detail: pick("Mangalore, Karnataka", "ಮಂಗಳೂರು, ಕರ್ನಾಟಕ"),
+      icon: MapPin,
+    },
+    {
+      title: pick("Accountability", "ಹೊಣೆಗಾರಿಕೆ"),
+      detail: pick("Transparent & Verified Reporting", "ಪಾರದರ್ಶಕ ಮತ್ತು ದೃಢೀಕೃತ ವರದಿ"),
+      icon: ShieldCheck,
+    },
   ];
 
   const visibleValues = showAllValues ? coreValues : coreValues.slice(0, 3);
@@ -309,11 +360,11 @@ export function HomeClient({
                         <div className="flex items-center gap-2">
                           <Icon className="h-4 w-4 text-[#1b4332]" />
                           <h3 className="text-base font-bold text-[#133124] sm:text-lg">
-                            {val.title}
+                            {pick(val.title, val.titleKn)}
                           </h3>
                         </div>
                         <p className="mt-1 text-sm leading-relaxed text-[#1b4332]">
-                          {val.description}
+                          {pick(val.description, val.descriptionKn)}
                         </p>
                       </div>
                     </div>
@@ -325,7 +376,9 @@ export function HomeClient({
                 onClick={() => setShowAllValues((prev) => !prev)}
                 className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1b4332] hover:underline"
               >
-                {showAllValues ? "Show Fewer Core Values" : "View All 6 Core Values"}
+                {showAllValues
+                  ? pick("Show Fewer Core Values", "ಕಡಿಮೆ ಮೌಲ್ಯಗಳನ್ನು ತೋರಿಸಿ")
+                  : pick("View All 6 Core Values", "ಎಲ್ಲಾ 6 ಮೂಲ ಮೌಲ್ಯಗಳನ್ನು ನೋಡಿ")}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -390,10 +443,10 @@ export function HomeClient({
 
               <div className="flex flex-wrap gap-2">
                 {[
-                  { id: "active", label: "Active Drive" },
-                  { id: "focus", label: "8 Focus Areas" },
-                  { id: "proposed", label: "Proposed Programmes" },
-                  { id: "vision", label: "Long-Term Vision" },
+                  { id: "active", label: pick("Active Drive", "ಸಕ್ರಿಯ ಅಭಿಯಾನ") },
+                  { id: "focus", label: pick("8 Focus Areas", "8 ಪ್ರಮುಖ ಕ್ಷೇತ್ರಗಳು") },
+                  { id: "proposed", label: pick("Proposed Programmes", "ಪ್ರಸ್ತಾವಿತ ಕಾರ್ಯಕ್ರಮಗಳು") },
+                  { id: "vision", label: pick("Long-Term Vision", "ದೀರ್ಘಕಾಲೀನ ದೃಷ್ಟಿ") },
                 ].map((tabItem) => (
                   <button
                     key={tabItem.id}
@@ -459,12 +512,12 @@ export function HomeClient({
             {initiativeTab === "focus" && (
               <div className="mt-10 grid divide-y divide-[#dce6de] border-y border-[#dce6de] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
                 {focusAreas.map((area, idx) => (
-                  <div key={area} className="p-6">
+                  <div key={area.en} className="p-6">
                     <span className="font-mono text-xs font-bold text-[#40916c]">
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <h3 className="mt-4 text-base font-bold leading-snug text-[#133124]">
-                      {area}
+                      {pick(area.en, area.kn)}
                     </h3>
                   </div>
                 ))}
@@ -481,12 +534,14 @@ export function HomeClient({
                   >
                     <div>
                       <span className="inline-block rounded-full bg-[#f4f9f4] px-2.5 py-1 text-[11px] font-bold text-[#1b4332]">
-                        Proposed / Upcoming
+                        {pick("Proposed / Upcoming", "ಪ್ರಸ್ತಾವಿತ / ಮುಂಬರುವ")}
                       </span>
-                      <h3 className="mt-3 text-base font-bold text-[#133124]">{prog.title}</h3>
+                      <h3 className="mt-3 text-base font-bold text-[#133124]">
+                        {pick(prog.title, prog.titleKn)}
+                      </h3>
                     </div>
                     <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#1b4332]">
-                      Learn More <ArrowRight className="h-3.5 w-3.5" />
+                      {t.home.learnMore} <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </Link>
                 ))}
@@ -498,20 +553,23 @@ export function HomeClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="inline-block rounded-full border border-[#c6e5d3] bg-[#f7fcf8] px-3 py-1 text-[11px] font-bold text-[#40916c]">
-                      Long-Term Aspirational Concept
+                      {pick("Long-Term Aspirational Concept", "ದೀರ್ಘಕಾಲೀನ ಮಹತ್ವಾಕಾಂಕ್ಷೆಯ ಪರಿಕಲ್ಪನೆ")}
                     </span>
                     <h3 className="mt-2 text-2xl font-bold text-[#133124]">
-                      Nature &amp; Wellness Development
+                      {pick(
+                        "AYKON One Earth Campus – Long-Term Vision",
+                        "ಐಕಾನ್ ಒನ್ ಅರ್ಥ್ ಕ್ಯಾಂಪಸ್ – ದೀರ್ಘಕಾಲೀನ ದೃಷ್ಟಿ"
+                      )}
                     </h3>
                   </div>
                 </div>
                 <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {longTermConcepts.map((concept) => (
                     <div
-                      key={concept}
+                      key={concept.en}
                       className="rounded-xl border border-[#dcece3] bg-[#f7fcf8] px-4 py-3 text-sm font-medium text-[#133124]"
                     >
-                      • {concept}
+                      • {pick(concept.en, concept.kn)}
                     </div>
                   ))}
                 </div>
@@ -531,14 +589,16 @@ export function HomeClient({
           <div className="relative z-10 mx-auto max-w-[1140px] px-5 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#40916c]">
-                Be Part of the Change
+                {pick("Be Part of the Change", "ಬದಲಾವಣೆಯ ಭಾಗವಾಗಿರಿ")}
               </p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#133124] sm:text-5xl">
-                Join AYKON as a Member or Volunteer
+                {pick("Join AYKON as a Member or Volunteer", "ಸದಸ್ಯರಾಗಿ ಅಥವಾ ಸ್ವಯಂಸೇವಕರಾಗಿ ಐಕಾನ್ ಸೇರಿ")}
               </h2>
               <p className="mt-3 text-base leading-relaxed text-[#133124] sm:text-lg">
-                Whether you want to lead on the ground in our Nature-Protection Drives or support
-                long-term environmental and community initiatives, there is a place for you.
+                {pick(
+                  "Whether you want to lead on the ground in our Nature-Protection Drives or support long-term environmental and community initiatives, there is a place for you.",
+                  "ನಮ್ಮ ಪ್ರಕೃತಿ-ರಕ್ಷಣಾ ಅಭಿಯಾನಗಳಲ್ಲಿ ನೇರವಾಗಿ ಭಾಗವಹಿಸಲು ಅಥವಾ ದೀರ್ಘಕಾಲೀನ ಪರಿಸರ ಮತ್ತು ಸಮುದಾಯ ಉಪಕ್ರಮಗಳನ್ನು ಬೆಂಬಲಿಸಲು ನಿಮಗಾಗಿ ಇಲ್ಲಿ ಅವಕಾಶವಿದೆ."
+                )}
               </p>
             </div>
 
@@ -609,7 +669,7 @@ export function HomeClient({
                     href="/auth/register?type=VOLUNTEER"
                     className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-bold text-[#133124] transition hover:bg-[#e9f5ec]"
                   >
-                    Join as a Volunteer
+                    {pick("Join as a Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ ಸೇರಿ")}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
@@ -652,7 +712,7 @@ export function HomeClient({
                   href="/auth/register?type=VOLUNTEER"
                   className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#133124] transition hover:bg-[#e9f5ec]"
                 >
-                  Join as Volunteer
+                  {pick("Join as Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ ಸೇರಿ")}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
@@ -660,7 +720,7 @@ export function HomeClient({
                   style={{ color: "#ffffff" }}
                   className="inline-flex items-center rounded-full border border-white/30 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/10"
                 >
-                  Become a Member
+                  {t.nav.becomeMember}
                 </Link>
               </div>
             </div>

@@ -6,8 +6,11 @@ export default function SocialWelfarePage() {
   return (
     <PageShell
       badge="Our Initiatives • Social Welfare"
+      badgeKn="ನಮ್ಮ ಉಪಕ್ರಮಗಳು • ಸಮಾಜ ಕಲ್ಯಾಣ"
       title="Social Welfare & Community Care"
+      titleKn="ಸಮಾಜ ಕಲ್ಯಾಣ ಮತ್ತು ಸಮುದಾಯ ಸೇವೆ"
       subtitle="Inclusive support for families, women empowerment, health, and community well-being."
+      subtitleKn="ಕುಟುಂಬಗಳು, ಮಹಿಳಾ ಸಬಲೀಕರಣ, ಆರೋಗ್ಯ ಮತ್ತು ಸಮುದಾಯದ ಯೋಗಕ್ಷೇಮಕ್ಕಾಗಿ ಸಮಗ್ರ ಬೆಂಬಲ."
     >
       <div className="space-y-10">
         <div className="grid gap-6 md:grid-cols-3">

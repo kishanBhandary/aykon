@@ -3,18 +3,30 @@
 import React from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { useLanguage } from "@/lib/i18n";
 
 export function PageShell({
   badge,
+  badgeKn,
   title,
+  titleKn,
   subtitle,
+  subtitleKn,
   children,
 }: {
   badge?: string;
+  badgeKn?: string;
   title: string;
+  titleKn?: string;
   subtitle?: string;
+  subtitleKn?: string;
   children: React.ReactNode;
 }) {
+  const { lang } = useLanguage();
+  const displayBadge = lang === "kn" && badgeKn ? badgeKn : badge;
+  const displayTitle = lang === "kn" && titleKn ? titleKn : title;
+  const displaySubtitle = lang === "kn" && subtitleKn ? subtitleKn : subtitle;
+
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#133124]">
       <Navbar />
@@ -32,17 +44,17 @@ export function PageShell({
           className="pointer-events-none absolute bottom-0 right-0 z-0 w-14 select-none opacity-25 mix-blend-multiply sm:w-20 sm:opacity-40 xl:w-24 2xl:w-36"
         />
         <div className="relative z-10 mx-auto max-w-[1100px] px-5 sm:px-6 lg:px-8">
-          {badge && (
+          {displayBadge && (
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#1b4332]">
-              {badge}
+              {displayBadge}
             </p>
           )}
           <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#133124] sm:text-5xl">
-            {title}
+            {displayTitle}
           </h1>
-          {subtitle && (
+          {displaySubtitle && (
             <p className="mt-3 max-w-2xl text-base font-medium leading-relaxed text-[#1b4332] sm:text-lg">
-              {subtitle}
+              {displaySubtitle}
             </p>
           )}
         </div>

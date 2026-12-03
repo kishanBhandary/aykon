@@ -6,8 +6,11 @@ export default function OurStoryPage() {
   return (
     <PageShell
       badge="The Foundation • 01"
+      badgeKn="ಸಂಸ್ಥೆಯ ಬಗ್ಗೆ • 01"
       title="Our Story"
+      titleKn="ನಮ್ಮ ಕಥೆ"
       subtitle="How AYKON FOUNDATION TRUST (R) began in Mangalore with a shared commitment to nature protection and community well-being."
+      subtitleKn="ಪ್ರಕೃತಿ ರಕ್ಷಣೆ ಮತ್ತು ಸಮುದಾಯ ಕಲ್ಯಾಣದ ಬದ್ಧತೆಯೊಂದಿಗೆ ಮಂಗಳೂರಿನಲ್ಲಿ ಐಕಾನ್ ಫೌಂಡೇಶನ್ ಟ್ರಸ್ಟ್ (R) ಹೇಗೆ ಪ್ರಾರಂಭವಾಯಿತು."
     >
       <div className="space-y-12">
         <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">

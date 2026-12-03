@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { getFinancialYear, verifyRazorpayWebhookSignature } from "@/lib/razorpay";
+import { issueLuckyDrawTicketForDonation } from "@/lib/lucky-draw";
 import { Prisma } from "@prisma/client";
 
 export async function POST(request: NextRequest) {
@@ -88,6 +89,8 @@ export async function POST(request: NextRequest) {
             issuedAt: now,
           },
         });
+
+        await issueLuckyDrawTicketForDonation(tx, payment.donation);
       });
     } else if (eventType === "payment.failed" && payment.donation.status === "PENDING") {
       await prisma.$transaction([

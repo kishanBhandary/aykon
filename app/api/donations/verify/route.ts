@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { verifyDonationSchema } from "@/lib/validations/schemas";
 import { getFinancialYear, verifyRazorpayPaymentSignature } from "@/lib/razorpay";
+import { issueLuckyDrawTicketForDonation } from "@/lib/lucky-draw";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
 
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     const donation = await prisma.donation.findUnique({
       where: { id: parsed.data.donationId },
-      include: { payment: true, receipt: true },
+      include: { payment: true, receipt: true, luckyDrawTicket: true },
     });
 
     if (!donation || !donation.payment || donation.payment.razorpayOrderId !== parsed.data.razorpayOrderId) {
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest) {
         donationId: donation.id,
         receiptId: donation.receipt.id,
         receiptNumber: donation.receipt.receiptNumber,
+        ticketNumber: donation.luckyDrawTicket?.ticketNumber ?? null,
       });
     }
 
@@ -84,7 +86,7 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      return tx.receipt.upsert({
+      const receipt = await tx.receipt.upsert({
         where: { donationId: donation.id },
         update: {},
         create: {
@@ -94,19 +96,24 @@ export async function POST(request: NextRequest) {
           issuedAt: now,
         },
       });
+
+      const ticketNumber = await issueLuckyDrawTicketForDonation(tx, donation);
+
+      return { receipt, ticketNumber };
     });
 
     await sendEmail({
       to: donation.donorEmail,
-      subject: `AYKON Foundation Trust (R) — Donation Receipt ${result.receiptNumber}`,
-      html: `<p>Dear ${donation.donorName},</p><p>Thank you for your verified donation of <strong>INR ${(donation.amountInPaise / 100).toLocaleString("en-IN")}</strong> towards <strong>${donation.purpose}</strong>.</p><p>Receipt Number: <strong>${result.receiptNumber}</strong><br/>Transaction Ref: <strong>${donation.referenceCode}</strong></p>`,
+      subject: `AYKON Foundation Trust (R) — Donation Receipt ${result.receipt.receiptNumber}`,
+      html: `<p>Dear ${donation.donorName},</p><p>Thank you for your verified donation of <strong>INR ${(donation.amountInPaise / 100).toLocaleString("en-IN")}</strong> towards <strong>${donation.purpose}</strong>.</p><p>Receipt Number: <strong>${result.receipt.receiptNumber}</strong><br/>Transaction Ref: <strong>${donation.referenceCode}</strong>${result.ticketNumber ? `<br/>Lucky Draw Ticket: <strong>${result.ticketNumber}</strong>` : ""}</p>`,
     });
 
     return NextResponse.json({
       verified: true,
       donationId: donation.id,
-      receiptId: result.id,
-      receiptNumber: result.receiptNumber,
+      receiptId: result.receipt.id,
+      receiptNumber: result.receipt.receiptNumber,
+      ticketNumber: result.ticketNumber,
     });
   } catch (err) {
     console.error("Donation verify error:", err);

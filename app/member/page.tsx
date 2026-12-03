@@ -14,6 +14,8 @@ import {
   HeartHandshake,
   LogOut,
   Settings,
+  Ticket,
+  TreePine,
   UserCheck,
 } from "lucide-react";
 
@@ -52,6 +54,25 @@ type MemberPayload = {
     referenceCode: string;
     createdAt: string;
     receipt: { id: string; receiptNumber: string } | null;
+    luckyDrawTicket: { ticketNumber: string; isWinner: boolean } | null;
+    project: {
+      id: string;
+      title: string;
+      location: string;
+      category: string;
+      treesPlanted: number;
+      targetTrees: number;
+      status: string;
+    } | null;
+  }>;
+  luckyDrawTickets: Array<{
+    id: string;
+    ticketNumber: string;
+    sourceType: string;
+    amountInPaise: number;
+    isWinner: boolean;
+    issuedAt: string;
+    luckyDraw: { title: string; drawDate: string | null };
   }>;
   eventRegistrations: Array<{
     id: string;
@@ -71,9 +92,9 @@ export default function MemberDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<MemberPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"overview" | "apply" | "donations" | "events" | "settings">(
-    "overview"
-  );
+  const [tab, setTab] = useState<
+    "overview" | "apply" | "donations" | "tickets" | "events" | "settings"
+  >("overview");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Membership application state
@@ -93,6 +114,10 @@ export default function MemberDashboardPage() {
     const res = await fetch("/api/member");
     if (res.status === 401) {
       router.push("/auth/login?next=/member");
+      return;
+    }
+    if (res.status === 403) {
+      router.push("/volunteer/dashboard");
       return;
     }
     if (res.ok) {
@@ -184,7 +209,8 @@ export default function MemberDashboardPage() {
               {[
                 { id: "overview", label: "Overview & Card", icon: CreditCard },
                 { id: "apply", label: "Membership Application", icon: UserCheck },
-                { id: "donations", label: "Donations & Receipts", icon: HeartHandshake },
+                { id: "donations", label: "Donations & Plants", icon: HeartHandshake },
+                { id: "tickets", label: "Lucky Draw Tickets", icon: Ticket },
                 { id: "events", label: "My Events", icon: CalendarDays },
                 { id: "settings", label: "Account Settings", icon: Settings },
               ].map((tItem) => {
@@ -403,6 +429,22 @@ export default function MemberDashboardPage() {
                           Ref: {d.referenceCode} • Status: {d.status} •{" "}
                           {new Date(d.createdAt).toLocaleDateString("en-IN")}
                         </p>
+                        {d.project && (
+                          <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#f7fcf8] px-2.5 py-1 text-xs font-semibold text-[#1b4332]">
+                            <TreePine className="h-3.5 w-3.5" />
+                            <span>
+                              Plant/Project: {d.project.title} ({d.project.location} •{" "}
+                              {d.project.treesPlanted} trees planted)
+                            </span>
+                          </p>
+                        )}
+                        {d.luckyDrawTicket && (
+                          <p className="mt-1.5 ml-1.5 inline-flex items-center gap-1 rounded-lg bg-[#e9f5ec] px-2.5 py-1 font-mono text-xs font-bold text-[#133124]">
+                            <Ticket className="h-3.5 w-3.5" />
+                            {d.luckyDrawTicket.ticketNumber}
+                            {d.luckyDrawTicket.isWinner ? " (WINNER)" : ""}
+                          </p>
+                        )}
                       </div>
                       {d.receipt && d.status === "VERIFIED" && (
                         <a
@@ -413,6 +455,51 @@ export default function MemberDashboardPage() {
                           Receipt PDF ({d.receipt.receiptNumber})
                         </a>
                       )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "tickets" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-[#133124]">My Lucky Draw Tickets</h2>
+                <Link
+                  href="/lucky-draw"
+                  className="rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
+                >
+                  Buy / Verify Ticket
+                </Link>
+              </div>
+              {data.luckyDrawTickets.length === 0 ? (
+                <p className="rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-6 text-sm text-[#1b4332]">
+                  No Lucky Draw tickets issued under your account yet.
+                </p>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {data.luckyDrawTickets.map((tk) => (
+                    <div
+                      key={tk.id}
+                      className="rounded-2xl border border-[#dcece3] bg-white p-5 shadow-sm"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-sm font-extrabold text-[#133124]">
+                          {tk.ticketNumber}
+                        </span>
+                        <span className="rounded-full bg-[#e9f5ec] px-3 py-1 text-xs font-bold text-[#1b4332]">
+                          {tk.isWinner ? "WINNER" : "ACTIVE"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs font-semibold text-[#1b4332]">
+                        {tk.luckyDraw.title}
+                      </p>
+                      <p className="mt-1 text-xs text-[#1b4332]">
+                        Source: {tk.sourceType} • ₹
+                        {Math.round(tk.amountInPaise / 100).toLocaleString("en-IN")} •{" "}
+                        {new Date(tk.issuedAt).toLocaleDateString("en-IN")}
+                      </p>
                     </div>
                   ))}
                 </div>

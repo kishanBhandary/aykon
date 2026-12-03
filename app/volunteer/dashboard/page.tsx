@@ -71,6 +71,10 @@ export default function VolunteerDashboardPage() {
       router.push("/auth/login?next=/volunteer/dashboard");
       return;
     }
+    if (res.status === 403) {
+      router.push("/member");
+      return;
+    }
     if (res.ok) {
       const json: VolunteerPayload = await res.json();
       setData(json);

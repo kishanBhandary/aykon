@@ -6,8 +6,11 @@ export default function EnvironmentalProjectsPage() {
   return (
     <PageShell
       badge="Our Initiatives • Environment"
+      badgeKn="ನಮ್ಮ ಉಪಕ್ರಮಗಳು • ಪರಿಸರ"
       title="Environmental Projects"
+      titleKn="ಪರಿಸರ ಸಂರಕ್ಷಣಾ ಯೋಜನೆಗಳು"
       subtitle="Grassroots nature protection, conservation awareness, and sustainable practices across Mangalore and surrounding areas."
+      subtitleKn="ಮಂಗಳೂರು ಮತ್ತು ಸುತ್ತಮುತ್ತಲಿನ ಪ್ರದೇಶಗಳಲ್ಲಿ ಪ್ರಕೃತಿ ರಕ್ಷಣೆ, ಜಾಗೃತಿ ಮತ್ತು ಸುಸ್ಥಿರ ಅಭ್ಯಾಸಗಳು."
     >
       <div className="space-y-10">
         <div className="rounded-3xl border border-[#dcece3] bg-[#f7fcf8] p-8">
