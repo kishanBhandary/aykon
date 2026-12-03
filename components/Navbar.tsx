@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeft,
   ChevronDown,
   LogIn,
   Menu,
@@ -25,10 +27,16 @@ type MegaItem = {
 export function Navbar() {
   const { lang, setLang, t } = useLanguage();
   const pathname = usePathname();
+  const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [loginDropdownOpen, setLoginDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileAccordion, setMobileAccordion] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const megaMenus: Record<string, { href: string; items: MegaItem[] }> = {
     foundation: {
@@ -84,6 +92,7 @@ export function Navbar() {
   const isHome = pathname === "/";
 
   return (
+    <>
     <header
       className={`${
         isHome
@@ -97,17 +106,30 @@ export function Navbar() {
     >
       <div className="mx-auto w-full max-w-[1320px] px-3 pt-2.5 sm:px-5 sm:pt-3.5">
         <div className="flex items-center justify-between gap-3">
-          {/* Left Logo (image already includes foundation title & tagline) */}
-          <Link href="/" className="flex shrink-0 items-center">
-            <Image
-              src="/logo.png"
-              alt="AYKON Foundation Trust (R) logo"
-              width={136}
-              height={136}
-              className="h-16 w-auto object-contain sm:h-24 lg:h-28"
-              priority
-            />
-          </Link>
+          {/* Left Logo + Mobile Back Button on inner pages */}
+          <div className="flex shrink-0 items-center gap-2">
+            {!isHome && (
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="inline-flex h-9 items-center gap-1 rounded-full border border-[#d6eadc] bg-white/90 px-3 text-xs font-bold text-[#1b4332] xl:hidden"
+                aria-label="Go back"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back</span>
+              </button>
+            )}
+            <Link href="/" className="flex shrink-0 items-center">
+              <Image
+                src="/logo.png"
+                alt="AYKON Foundation Trust (R) logo"
+                width={136}
+                height={136}
+                className="h-16 w-auto object-contain sm:h-24 lg:h-28"
+                priority
+              />
+            </Link>
+          </div>
 
           {/* Center Floating Pill Nav */}
           <nav className="hidden flex-1 items-center justify-center xl:flex">
@@ -261,6 +283,7 @@ export function Navbar() {
           <div className="flex items-center gap-2 xl:hidden">
             <Link
               href="/donate"
+              style={{ color: "#ffffff" }}
               className="inline-flex items-center rounded-full bg-[#1b4332] px-3.5 py-2 text-xs font-bold text-white shadow-sm"
             >
               {t.brand.donateShort}
@@ -276,28 +299,36 @@ export function Navbar() {
           </div>
         </div>
       </div>
+    </header>
 
-      {/* Mobile Slide-Out Drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <div className="fixed inset-0 z-50 flex justify-end xl:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-[#133124]/40 backdrop-blur-sm"
+      {/* Mobile Slide-Out Drawer via Portal to document.body */}
+      {mounted &&
+        mobileOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex justify-end xl:hidden">
+            <div
+              className="fixed inset-0 bg-[#133124]/45 backdrop-blur-sm"
               onClick={() => setMobileOpen(false)}
             />
-            <motion.aside
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 28, stiffness: 300 }}
-              className="relative z-10 flex h-full w-full max-w-sm flex-col overflow-y-auto bg-white p-5 shadow-2xl"
-            >
+            <aside className="relative z-10 flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-white p-5 shadow-2xl">
               <div className="flex items-center justify-between border-b border-[#e9f5ec] pb-4">
                 <div className="flex items-center gap-2">
-                  <Image src="/logo.png" alt="AYKON logo" width={44} height={44} className="h-10 w-auto" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (mobileAccordion) {
+                        setMobileAccordion(null);
+                      } else {
+                        setMobileOpen(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#dcece3] bg-[#f7fcf8] px-3 py-1.5 text-xs font-bold text-[#1b4332]"
+                    aria-label="Back in menu"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back</span>
+                  </button>
+                  <Image src="/logo.png" alt="AYKON logo" width={44} height={44} className="h-9 w-auto" />
                   <span className="text-sm font-extrabold text-[#133124]">AYKON TRUST</span>
                 </div>
                 <button
@@ -407,10 +438,10 @@ export function Navbar() {
                   </Link>
                 </div>
               </div>
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
-    </header>
+          </aside>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
