@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { CheckCircle2, HeartHandshake, LogIn, ShieldCheck, UserPlus } from "lucide-react";
@@ -18,6 +18,10 @@ export function DonateAuthGate() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signupDone, setSignupDone] = useState(false);
+
+  useEffect(() => {
+    router.prefetch("/donor/dashboard");
+  }, [router]);
 
   async function handleGoogleLogin() {
     setError(null);
@@ -47,37 +51,24 @@ export function DonateAuthGate() {
 
     setLoading(true);
     try {
-      const supabase = createClient();
-
       if (mode === "login") {
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email,
-          password,
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+            expectedPortal: "DONOR",
+          }),
         });
-        if (signInErr) {
-          setError(signInErr.message);
-          setLoading(false);
-          return;
-        }
-
-        // Verify authentication & donor authorization on server
-        const meRes = await fetch("/api/auth/me");
-        const meData = await meRes.json();
-        if (!meRes.ok || !meData.user || !meData.user.isActive) {
-          await supabase.auth.signOut();
-          setError("Your account is inactive or could not be verified.");
-          setLoading(false);
-          return;
-        }
-        if (meData.user.role !== "MEMBER") {
-          await supabase.auth.signOut();
-          setError("Access restricted to Donor / Member accounts. Please sign in as a Donor.");
+        const data = await res.json();
+        if (!res.ok || !data.user) {
+          setError(data.error || "Unable to sign in.");
           setLoading(false);
           return;
         }
 
         router.push("/donor/dashboard");
-        router.refresh();
         return;
       }
 
@@ -108,27 +99,23 @@ export function DonateAuthGate() {
         return;
       }
 
-      const { error: autoSignInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          expectedPortal: "DONOR",
+        }),
       });
-      if (autoSignInErr) {
-        setError(autoSignInErr.message);
-        setLoading(false);
-        return;
-      }
-
-      const meRes = await fetch("/api/auth/me");
-      const meData = await meRes.json();
-      if (!meRes.ok || !meData.user || !meData.user.isActive || meData.user.role !== "MEMBER") {
-        await supabase.auth.signOut();
-        setError("Account created, but donor authorization failed. Please sign in.");
+      const loginData = await loginRes.json();
+      if (!loginRes.ok || !loginData.user) {
+        setError(loginData.error || "Account created, but donor authorization failed. Please sign in.");
         setLoading(false);
         return;
       }
 
       router.push("/donor/dashboard");
-      router.refresh();
     } catch {
       setError("Unexpected authentication error.");
     } finally {

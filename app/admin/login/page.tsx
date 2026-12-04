@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { ShieldAlert } from "lucide-react";
 
 export default function AdminLoginPage() {
@@ -12,6 +12,10 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    router.prefetch("/admin");
+  }, [router]);
 
   async function handleAdminSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -24,29 +28,24 @@ export default function AdminLoginPage() {
 
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          expectedPortal: "ADMIN",
+        }),
       });
+      const data = await res.json();
 
-      if (signInErr) {
-        setError(signInErr.message);
-        setLoading(false);
-        return;
-      }
-
-      const meRes = await fetch("/api/auth/me");
-      const meData = await meRes.json();
-      if (!meRes.ok || meData.user?.role !== "ADMIN") {
-        await supabase.auth.signOut();
-        setError("Access denied. Administrator role verified on server is required.");
+      if (!res.ok || data.user?.role !== "ADMIN") {
+        setError(data.error || "Access denied. Administrator role verified on server is required.");
         setLoading(false);
         return;
       }
 
       router.push("/admin");
-      router.refresh();
     } catch {
       setError("Unexpected error during admin authentication.");
       setLoading(false);

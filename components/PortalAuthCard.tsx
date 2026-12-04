@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -38,6 +38,10 @@ export function PortalAuthCard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    router.prefetch(nextPath || defaultRedirect);
+  }, [router, nextPath, defaultRedirect]);
+
   async function handleGoogleLogin() {
     setError(null);
     if (!isSupabaseConfigured()) {
@@ -69,48 +73,31 @@ export function PortalAuthCard({
 
     setLoading(true);
     try {
-      const supabase = createClient();
-
       if (mode === "login") {
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+            expectedPortal: portal,
+          }),
         });
-        if (signInErr) {
-          setError(signInErr.message);
-          setLoading(false);
-          return;
-        }
-
-        const meRes = await fetch("/api/auth/me");
-        const meData = await meRes.json();
-        if (!meRes.ok || !meData.user || !meData.user.isActive) {
-          await supabase.auth.signOut();
-          setError("Your account is inactive or could not be verified.");
-          setLoading(false);
-          return;
-        }
-
-        if (meData.user.role !== portal && meData.user.role !== "ADMIN") {
-          await supabase.auth.signOut();
-          setError(
-            portal === "MEMBER"
-              ? "This account is not a Member account. Please use Volunteer Login."
-              : "This account is not a Volunteer account. Please use Member Login."
-          );
+        const data = await res.json();
+        if (!res.ok || !data.user) {
+          setError(data.error || "Unable to sign in.");
           setLoading(false);
           return;
         }
 
         const target =
           nextPath ||
-          (meData.user.role === "ADMIN"
+          (data.user.role === "ADMIN"
             ? "/admin"
             : portal === "VOLUNTEER"
             ? "/volunteer/dashboard"
             : "/member");
         router.push(target);
-        router.refresh();
         return;
       }
 
@@ -141,27 +128,23 @@ export function PortalAuthCard({
         return;
       }
 
-      const { error: autoSignInErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          expectedPortal: portal,
+        }),
       });
-      if (autoSignInErr) {
-        setError(autoSignInErr.message);
-        setLoading(false);
-        return;
-      }
-
-      const meRes = await fetch("/api/auth/me");
-      const meData = await meRes.json();
-      if (!meRes.ok || !meData.user || !meData.user.isActive) {
-        await supabase.auth.signOut();
-        setError("Account created, but verification failed. Please sign in.");
+      const loginData = await loginRes.json();
+      if (!loginRes.ok || !loginData.user) {
+        setError(loginData.error || "Account created, but verification failed. Please sign in.");
         setLoading(false);
         return;
       }
 
       router.push(defaultRedirect);
-      router.refresh();
     } catch {
       setError("Unexpected error during authentication.");
       setLoading(false);

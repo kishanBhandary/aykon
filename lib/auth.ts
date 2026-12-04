@@ -61,6 +61,22 @@ export async function getCurrentUser(request?: NextRequest): Promise<AuthUser | 
     return null;
   }
 
+  return resolveOrProvisionDbUser({
+    id: supaUser.id,
+    email: supaUser.email,
+    user_metadata: supaUser.user_metadata,
+  });
+}
+
+export async function resolveOrProvisionDbUser(supaUser: {
+  id: string;
+  email: string;
+  user_metadata?: Record<string, unknown>;
+}): Promise<AuthUser | null> {
+  if (!isDatabaseConfigured()) {
+    return null;
+  }
+
   let dbUser = await prisma.user.findUnique({
     where: { supabaseId: supaUser.id },
   });

@@ -67,6 +67,29 @@ export async function proxy(request: NextRequest) {
   const loginRedirect = isProtectedPagePath(pathname);
   const protectedApi = isProtectedApiPath(pathname);
 
+  // Public pages and public/auth API routes do not require session verification in proxy
+  if (!protectedApi && !loginRedirect) {
+    return response;
+  }
+
+  const hasBearerHeader = request.headers.get("authorization")?.startsWith("Bearer ");
+  const hasSupabaseCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+
+  // Fast deny when no session cookie or bearer token is present
+  if (!hasSupabaseCookie) {
+    if (protectedApi && !hasBearerHeader) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (loginRedirect) {
+      const loginUrl = new URL(loginRedirect, request.url);
+      loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    return response;
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -100,17 +123,29 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verify JWT locally via getClaims() first; only hit Supabase Auth remotely if claims are missing/expired
+  let isAuthenticated = false;
+  try {
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+    if (!claimsError && claimsData?.claims?.sub) {
+      isAuthenticated = true;
+    }
+  } catch {
+    isAuthenticated = false;
+  }
 
-  const hasBearerHeader = request.headers.get("authorization")?.startsWith("Bearer ");
+  if (!isAuthenticated) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isAuthenticated = Boolean(user);
+  }
 
-  if (!user && protectedApi && !hasBearerHeader) {
+  if (!isAuthenticated && protectedApi && !hasBearerHeader) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
-  if (!user && loginRedirect) {
+  if (!isAuthenticated && loginRedirect) {
     const loginUrl = new URL(loginRedirect, request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
