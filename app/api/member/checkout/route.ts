@@ -11,15 +11,22 @@ import {
 } from "@/lib/razorpay";
 
 const PLAN_MIN_INR = {
-  STUDENT: 5000,
-  ANNUAL: 50000,
-  LIFETIME: 100000,
-  PATRON: 1000000,
+  NATUREPRENEUR: 1000,
+  GREEN_PATRON: 10000,
+  EARTH_GUARDIAN: 100000,
+  LEGACY_AMBASSADOR: 1000000,
+  GLOBAL_NATURE_LEADER: 10000000,
 } as const;
 
 const checkoutSchema = z.object({
-  tier: z.enum(["STUDENT", "ANNUAL", "LIFETIME", "PATRON"]),
-  amountInr: z.number().int().min(5000),
+  tier: z.enum([
+    "NATUREPRENEUR",
+    "GREEN_PATRON",
+    "EARTH_GUARDIAN",
+    "LEGACY_AMBASSADOR",
+    "GLOBAL_NATURE_LEADER",
+  ]),
+  amountInr: z.number().int().min(1000),
   address: z.string().trim().min(5, "Address is required").max(250),
   city: z.string().trim().min(2, "City is required").max(80),
   state: z.string().trim().min(2, "State is required").max(80),

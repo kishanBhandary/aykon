@@ -28,10 +28,11 @@ enum ApplicationStatus {
 }
 
 enum MembershipTier {
-  ANNUAL
-  LIFETIME
-  PATRON
-  STUDENT
+  NATUREPRENEUR
+  GREEN_PATRON
+  EARTH_GUARDIAN
+  LEGACY_AMBASSADOR
+  GLOBAL_NATURE_LEADER
 }
 
 enum PaymentStatus {
@@ -159,7 +160,7 @@ model Member {
 model Membership {
   id          String            @id @default(cuid())
   memberId    String
-  tier        MembershipTier    @default(ANNUAL)
+  tier        MembershipTier    @default(NATUREPRENEUR)
   status      ApplicationStatus @default(PENDING)
   startDate   DateTime?
   endDate     DateTime?

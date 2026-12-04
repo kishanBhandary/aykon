@@ -13,7 +13,13 @@ export const registerSchema = z.object({
 });
 
 export const membershipApplicationSchema = z.object({
-  tier: z.enum(["ANNUAL", "LIFETIME", "PATRON", "STUDENT"]),
+  tier: z.enum([
+    "NATUREPRENEUR",
+    "GREEN_PATRON",
+    "EARTH_GUARDIAN",
+    "LEGACY_AMBASSADOR",
+    "GLOBAL_NATURE_LEADER",
+  ]),
   address: z.string().trim().min(5, "Address is required").max(250),
   city: z.string().trim().min(2, "City is required").max(80),
   state: z.string().trim().min(2, "State is required").max(80),

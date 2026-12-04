@@ -40,6 +40,15 @@ export type FeaturedProject = {
   category: string;
 };
 
+export type HomeSupporter = {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  badge: "DONOR" | "MEMBER";
+  detail: string;
+  subtext: string;
+};
+
 const coreValues = [
   {
     num: "01",
@@ -151,9 +160,11 @@ const longTermConcepts = [
 
 export function HomeClient({
   featuredProjects,
+  supporters = [],
 }: {
   stats: HomeStats;
   featuredProjects: FeaturedProject[];
+  supporters?: HomeSupporter[];
 }) {
   const { lang, pick, t } = useLanguage();
   const [showAllValues, setShowAllValues] = useState(false);
@@ -684,6 +695,65 @@ export function HomeClient({
             </div>
           </div>
         </section>
+
+        {/* Moving Donors & Members Wall (Right to Left) */}
+        {supporters.length > 0 && (
+          <section className="relative z-10 overflow-hidden bg-[#f7fcf8] py-14 sm:py-16">
+            <div className="mx-auto max-w-[1300px] px-4 sm:px-6 lg:px-8">
+              <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="inline-block rounded-full bg-[#e9f5ec] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#1b4332]">
+                    {pick("Community Wall", "ಸಮುದಾಯ ಗೋಡೆ")}
+                  </span>
+                  <h2 className="mt-2 text-2xl font-extrabold text-[#133124] sm:text-3xl">
+                    {pick("Our Valued Donors & Members", "ನಮ್ಮ ಗೌರವಾನ್ವಿತ ದಾನಿಗಳು ಮತ್ತು ಸದಸ್ಯರು")}
+                  </h2>
+                </div>
+                <Link
+                  href="/donate"
+                  className="text-xs font-bold text-[#1b4332] underline hover:text-[#40916c]"
+                >
+                  {pick("Contribute Now", "ಈಗಲೇ ಕೊಡುಗೆ ನೀಡಿ")}
+                </Link>
+              </div>
+            </div>
+
+            <div className="relative w-full overflow-hidden">
+              <div className="animate-marquee-rtl gap-5 px-4">
+                {[...supporters, ...supporters].map((item, idx) => (
+                  <div
+                    key={`${item.id}-${idx}`}
+                    className="flex w-72 shrink-0 items-center gap-3.5 rounded-2xl border border-[#dcece3] bg-white p-4 shadow-sm"
+                  >
+                    {item.avatarUrl ? (
+                      <img
+                        src={item.avatarUrl}
+                        alt={item.name}
+                        className="h-14 w-14 shrink-0 rounded-full border-2 border-[#40916c] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#1b4332] text-base font-extrabold text-white">
+                        {item.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-extrabold text-[#133124]">
+                          {item.name}
+                        </p>
+                        <span className="shrink-0 rounded-full bg-[#e9f5ec] px-2 py-0.5 text-[10px] font-bold text-[#1b4332]">
+                          {item.badge}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-sm font-extrabold text-[#1b4332]">{item.detail}</p>
+                      <p className="truncate text-[11px] text-[#2d6a4f]">{item.subtext}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Refined Editorial CTA */}
         <section className="relative z-10 mx-auto max-w-[1300px] px-4 pb-16 pt-10 sm:px-6 lg:px-8">

@@ -4,24 +4,29 @@ import { Award, BadgeCheck, CreditCard, ShieldCheck } from "lucide-react";
 
 const tiers = [
   {
-    name: "Student Member",
-    code: "STUDENT",
-    desc: "For students and youth passionate about environmental conservation and AYKON Academy.",
+    name: "AYKON Naturepreneur",
+    code: "₹1,000",
+    desc: "Entry membership tier supporting community tree plantation and eco-awareness drives.",
   },
   {
-    name: "Annual Member",
-    code: "ANNUAL",
-    desc: "Active annual membership with digital membership card, event priority, and annual voting/updates.",
+    name: "AYKON Green Patron",
+    code: "₹10,000",
+    desc: "Active green patron tier with digital membership card and plantation impact updates.",
   },
   {
-    name: "Lifetime Member",
-    code: "LIFETIME",
-    desc: "Permanent fellowship supporting AYKON Foundation Trust (R) across generations.",
+    name: "AYKON Earth Guardian",
+    code: "₹1,00,000",
+    desc: "Dedicated earth guardian fellowship championing sustained ecological restoration.",
   },
   {
-    name: "Patron Member",
-    code: "PATRON",
-    desc: "Leadership patrons championing large-scale plantation and community welfare projects.",
+    name: "AYKON Legacy Ambassador",
+    code: "₹10,00,000",
+    desc: "Senior legacy ambassador supporting large-scale environmental and community programs.",
+  },
+  {
+    name: "AYKON Global Nature Leader",
+    code: "₹1,00,00,000 (1 Crore)",
+    desc: "Founding global leadership tier driving flagship nature conservation and welfare initiatives.",
   },
 ];
 
@@ -33,7 +38,7 @@ export default function MembershipPage() {
       subtitle="Join a transparent, people-led trust dedicated to ecological restoration, education, and community welfare."
     >
       <div className="space-y-10">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {tiers.map((tier) => (
             <div
               key={tier.code}

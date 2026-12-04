@@ -26,6 +26,7 @@ type MemberPayload = {
     email: string;
     fullName: string;
     phone: string | null;
+    avatarUrl?: string | null;
     role: string;
     preferredLang: string;
   };
@@ -90,40 +91,54 @@ declare global {
   }
 }
 
+type MemberPlanTier =
+  | "NATUREPRENEUR"
+  | "GREEN_PATRON"
+  | "EARTH_GUARDIAN"
+  | "LEGACY_AMBASSADOR"
+  | "GLOBAL_NATURE_LEADER";
+
 const MEMBER_PLANS: Array<{
-  tier: "STUDENT" | "ANNUAL" | "LIFETIME" | "PATRON";
+  tier: MemberPlanTier;
   title: string;
   priceLabel: string;
   minAmount: number;
   subtitle: string;
 }> = [
   {
-    tier: "STUDENT",
-    title: "Associate Member",
-    priceLabel: "₹5,000+",
-    minAmount: 5000,
-    subtitle: "Entry-level trust membership for community supporters.",
+    tier: "NATUREPRENEUR",
+    title: "AYKON Naturepreneur",
+    priceLabel: "₹1,000",
+    minAmount: 1000,
+    subtitle: "Entry membership tier supporting community plantation & awareness.",
   },
   {
-    tier: "ANNUAL",
-    title: "Annual Member",
-    priceLabel: "₹50,000+",
-    minAmount: 50000,
-    subtitle: "Active annual membership supporting plantation & welfare drives.",
+    tier: "GREEN_PATRON",
+    title: "AYKON Green Patron",
+    priceLabel: "₹10,000",
+    minAmount: 10000,
+    subtitle: "Active patron tier supporting tree plantation & welfare drives.",
   },
   {
-    tier: "LIFETIME",
-    title: "Lifetime Member",
-    priceLabel: "₹1,00,000+",
+    tier: "EARTH_GUARDIAN",
+    title: "AYKON Earth Guardian",
+    priceLabel: "₹1,00,000",
     minAmount: 100000,
-    subtitle: "1 Lakh+ permanent lifetime membership with AYKON Foundation Trust (R).",
+    subtitle: "Dedicated earth guardian fellowship with AYKON Foundation Trust (R).",
   },
   {
-    tier: "PATRON",
-    title: "Patron Member",
-    priceLabel: "₹10,00,000+",
+    tier: "LEGACY_AMBASSADOR",
+    title: "AYKON Legacy Ambassador",
+    priceLabel: "₹10,00,000",
     minAmount: 1000000,
-    subtitle: "10 Lakh+ founding patron tier for major conservation initiatives.",
+    subtitle: "Senior legacy ambassador supporting major environmental initiatives.",
+  },
+  {
+    tier: "GLOBAL_NATURE_LEADER",
+    title: "AYKON Global Nature Leader",
+    priceLabel: "₹1,00,00,000 (1 Crore)",
+    minAmount: 10000000,
+    subtitle: "Founding global leadership tier driving flagship nature conservation.",
   },
 ];
 
@@ -136,8 +151,8 @@ export default function MemberDashboardPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Membership application state
-  const [tier, setTier] = useState<"ANNUAL" | "LIFETIME" | "PATRON" | "STUDENT">("ANNUAL");
-  const [planAmountInr, setPlanAmountInr] = useState<number>(50000);
+  const [tier, setTier] = useState<MemberPlanTier>("NATUREPRENEUR");
+  const [planAmountInr, setPlanAmountInr] = useState<number>(1000);
   const [payingPlan, setPayingPlan] = useState(false);
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
@@ -148,6 +163,34 @@ export default function MemberDashboardPage() {
   // Settings state
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setStatusMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload/profile-photo", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setStatusMsg("Profile photo uploaded & saved!");
+        await loadPortal();
+      } else {
+        setStatusMsg(json.error || "Failed to upload photo");
+      }
+    } catch {
+      setStatusMsg("Network error while uploading photo");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
 
   async function loadPortal() {
     setLoading(true);
@@ -559,7 +602,7 @@ export default function MemberDashboardPage() {
                         official AYKON Foundation Trust (R) Membership Card.
                       </p>
                     </div>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {MEMBER_PLANS.map((plan) => (
                         <div
                           key={plan.tier}
@@ -630,7 +673,7 @@ export default function MemberDashboardPage() {
                     <input
                       type="number"
                       required
-                      min={MEMBER_PLANS.find((p) => p.tier === tier)?.minAmount ?? 5000}
+                      min={MEMBER_PLANS.find((p) => p.tier === tier)?.minAmount ?? 1000}
                       value={planAmountInr}
                       onChange={(e) => setPlanAmountInr(Number(e.target.value))}
                       className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm font-bold"
@@ -792,7 +835,36 @@ export default function MemberDashboardPage() {
                   onSubmit={handleSaveSettings}
                   className="max-w-md space-y-4 rounded-3xl border border-[#dcece3] bg-white p-6"
                 >
-                  <h2 className="text-xl font-bold text-[#133124]">Account Settings</h2>
+                  <h2 className="text-xl font-bold text-[#133124]">Member Profile &amp; Settings</h2>
+                  <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#e5f0e8] bg-[#f7fcf8] p-4">
+                    {data.user.avatarUrl ? (
+                      <img
+                        src={data.user.avatarUrl}
+                        alt={data.user.fullName}
+                        className="h-16 w-16 rounded-full border-2 border-[#1b4332] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#1b4332] text-lg font-extrabold text-white">
+                        {data.user.fullName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#133124]">Profile Photo</p>
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#1b4332] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#133124]">
+                        {uploadingPhoto ? "Uploading..." : "Upload Photo"}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={uploadingPhoto}
+                          onChange={handlePhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <p className="text-[11px] text-[#2d6a4f]">
+                        JPG, PNG, or WebP (max 5 MB).
+                      </p>
+                    </div>
+                  </div>
                   <div>
                     <label className="text-xs font-bold text-[#1b4332]">Full Name</label>
                     <input

@@ -127,6 +127,12 @@ type AdminOverview = {
       attendance: string;
     }>;
   }>;
+  campaigns?: Array<{
+    id: string;
+    title: string;
+    status: string;
+    startDate: string | null;
+  }>;
   gallery: Array<{ id: string; title: string; mediaType: string; category: string }>;
   courses: Array<{
     id: string;
@@ -246,8 +252,14 @@ export default function AdminDashboardPage() {
   const [mPincode, setMPincode] = useState("");
   const [mAddress, setMAddress] = useState("");
   const [mOccupation, setMOccupation] = useState("");
-  const [mTier, setMTier] = useState<"STUDENT" | "ANNUAL" | "LIFETIME" | "PATRON">("ANNUAL");
-  const [mAmountInr, setMAmountInr] = useState(50000);
+  const [mTier, setMTier] = useState<
+    | "NATUREPRENEUR"
+    | "GREEN_PATRON"
+    | "EARTH_GUARDIAN"
+    | "LEGACY_AMBASSADOR"
+    | "GLOBAL_NATURE_LEADER"
+  >("NATUREPRENEUR");
+  const [mAmountInr, setMAmountInr] = useState(1000);
   const [mPaymentType, setMPaymentType] = useState<
     "Cash in Hand" | "Online" | "UPI" | "Bank Transfer"
   >("Cash in Hand");
@@ -275,17 +287,29 @@ export default function AdminDashboardPage() {
   const [projLocation, setProjLocation] = useState("");
   const [projTargetTrees, setProjTargetTrees] = useState(500);
   const [projDesc, setProjDesc] = useState("");
+  const [projCoverImageUrl, setProjCoverImageUrl] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [evTitle, setEvTitle] = useState("");
   const [evSlug, setEvSlug] = useState("");
   const [evLocation, setEvLocation] = useState("");
   const [evDate, setEvDate] = useState("");
+  const [evCapacity, setEvCapacity] = useState("");
   const [evDesc, setEvDesc] = useState("");
+  const [evImageUrl, setEvImageUrl] = useState("");
+  const [evFormMode, setEvFormMode] = useState<"event" | "campaign">("event");
+
+  const [campTitle, setCampTitle] = useState("");
+  const [campProjectId, setCampProjectId] = useState("");
+  const [campDate, setCampDate] = useState("");
+  const [campDesc, setCampDesc] = useState("");
+  const [campBannerUrl, setCampBannerUrl] = useState("");
 
   const [galTitle, setGalTitle] = useState("");
   const [galCategory, setGalCategory] = useState("Plantation");
   const [galType, setGalType] = useState<"PHOTO" | "VIDEO">("PHOTO");
   const [galUrl, setGalUrl] = useState("");
+  const [galCaption, setGalCaption] = useState("");
 
   const [courseTitle, setCourseTitle] = useState("");
   const [courseSlug, setCourseSlug] = useState("");
@@ -306,6 +330,15 @@ export default function AdminDashboardPage() {
   const [donSearch, setDonSearch] = useState("");
   const [donPaymentFilter, setDonPaymentFilter] = useState("ALL");
   const [donStatusFilter, setDonStatusFilter] = useState("ALL");
+
+  const [womenChatCase, setWomenChatCase] = useState<
+    AdminOverview["womenCases"][number] | null
+  >(null);
+  const [womenChatNote, setWomenChatNote] = useState("");
+  const [womenCallCase, setWomenCallCase] = useState<
+    AdminOverview["womenCases"][number] | null
+  >(null);
+  const [womenCallNote, setWomenCallNote] = useState("");
 
   async function loadOverview() {
     setLoading(true);
@@ -353,6 +386,35 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function handleAdminImageUpload(
+    file: File,
+    folder: "aykon/projects" | "aykon/media" | "aykon/events",
+    onUrl: (url: string) => void
+  ) {
+    setUploadingImage(true);
+    setMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", folder);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (res.ok && json.url) {
+        onUrl(json.url);
+        setMsg("Image uploaded successfully.");
+      } else {
+        setMsg(json.error || "Image upload failed.");
+      }
+    } catch {
+      setMsg("Network error while uploading image.");
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
   async function createProject(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/admin/projects", {
@@ -365,6 +427,7 @@ export default function AdminDashboardPage() {
         location: projLocation,
         targetTrees: Number(projTargetTrees),
         description: projDesc,
+        coverImageUrl: projCoverImageUrl || null,
         status: "ACTIVE",
         isApproved: true,
       }),
@@ -374,6 +437,7 @@ export default function AdminDashboardPage() {
       setProjTitle("");
       setProjSlug("");
       setProjDesc("");
+      setProjCoverImageUrl("");
       await loadOverview();
     }
   }
@@ -385,20 +449,58 @@ export default function AdminDashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title: evTitle,
-        slug: evSlug || evTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        slug: `${(evSlug || evTitle).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`,
         location: evLocation,
         startDate: evDate,
+        capacity: evCapacity ? Number(evCapacity) : null,
+        imageUrl: evImageUrl || null,
         description: evDesc,
         status: "UPCOMING",
         isPublished: true,
       }),
     });
+    const json = await res.json();
     if (res.ok) {
-      setMsg("Event created.");
+      setMsg("Event published.");
       setEvTitle("");
       setEvSlug("");
+      setEvLocation("");
+      setEvDate("");
+      setEvCapacity("");
+      setEvImageUrl("");
       setEvDesc("");
       await loadOverview();
+    } else {
+      setMsg(json.error || "Failed to create event");
+    }
+  }
+
+  async function createCampaign(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "CREATE_CAMPAIGN",
+        title: campTitle,
+        slug: `${campTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`,
+        projectId: campProjectId || null,
+        startDate: campDate || null,
+        bannerUrl: campBannerUrl || null,
+        description: campDesc,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setMsg("Campaign published.");
+      setCampTitle("");
+      setCampProjectId("");
+      setCampDate("");
+      setCampBannerUrl("");
+      setCampDesc("");
+      await loadOverview();
+    } else {
+      setMsg(json.error || "Failed to publish campaign");
     }
   }
 
@@ -416,6 +518,10 @@ export default function AdminDashboardPage() {
 
   async function addGalleryItem(e: React.FormEvent) {
     e.preventDefault();
+    if (!galUrl.trim()) {
+      setMsg("Please upload a photo or enter a media URL.");
+      return;
+    }
     const res = await fetch("/api/admin/media", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -424,6 +530,7 @@ export default function AdminDashboardPage() {
         category: galCategory,
         mediaType: galType,
         mediaUrl: galUrl,
+        caption: galCaption.trim() || null,
         isPublished: true,
       }),
     });
@@ -431,6 +538,7 @@ export default function AdminDashboardPage() {
       setMsg("Media item added.");
       setGalTitle("");
       setGalUrl("");
+      setGalCaption("");
       await loadOverview();
     }
   }
@@ -637,6 +745,43 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function deleteRecord(
+    type:
+      | "PHOTO"
+      | "EVENT"
+      | "CAMPAIGN"
+      | "PROJECT"
+      | "DONATION"
+      | "DONOR"
+      | "MEMBER"
+      | "VOLUNTEER"
+      | "WOMEN_CASE"
+      | "COURSE"
+      | "ANNOUNCEMENT",
+    id: string,
+    label: string
+  ) {
+    if (!window.confirm(`Delete "${label}"? This action cannot be undone.`)) {
+      return;
+    }
+    setMsg(null);
+    const res = await fetch("/api/admin/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, id }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setMsg(`Deleted "${label}".`);
+      if (type === "DONOR" && selectedDonorId === id) {
+        setSelectedDonorId(null);
+      }
+      await loadOverview();
+    } else {
+      setMsg(json.error || `Failed to delete ${label}`);
+    }
+  }
+
   async function handleLogout() {
     if (isSupabaseConfigured()) {
       const supabase = createClient();
@@ -731,6 +876,21 @@ export default function AdminDashboardPage() {
               <FileText className="h-4 w-4 shrink-0" />
               <span>Audit Log</span>
             </button>
+            {data?.currentAdmin && (
+              <div className="mt-2 rounded-xl border border-[#dcece3] bg-[#f7fcf8] px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate font-bold text-[#133124]">
+                    {data.currentAdmin.fullName}
+                  </p>
+                  <span className="shrink-0 rounded-full bg-[#1b4332] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {data.currentAdmin.role}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] text-[#2d6a4f]">
+                  {data.currentAdmin.email}
+                </p>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -863,39 +1023,133 @@ export default function AdminDashboardPage() {
                   ? Math.round((data.stats.verifiedDonationsCount / totalDonCount) * 100)
                   : 0;
 
+              const kpis: Array<{
+                label: string;
+                value: string | number;
+                sub: string;
+                icon: React.ComponentType<{ className?: string }>;
+                targetTab: AdminTab;
+              }> = [
+                {
+                  label: "Total Members",
+                  value: data.stats.totalMembers,
+                  sub: "Registered trust members",
+                  icon: Users,
+                  targetTab: "memberships",
+                },
+                {
+                  label: "Total Volunteers",
+                  value: data.stats.totalVolunteers,
+                  sub: "Field & event volunteers",
+                  icon: Award,
+                  targetTab: "volunteers",
+                },
+                {
+                  label: "Verified Donations",
+                  value: `₹${data.stats.totalDonationsInr.toLocaleString("en-IN")}`,
+                  sub: `${data.stats.verifiedDonationsCount} verified contributions`,
+                  icon: HeartHandshake,
+                  targetTab: "donations",
+                },
+                {
+                  label: "Active Projects",
+                  value: data.stats.activeProjects,
+                  sub: "Approved plantation drives",
+                  icon: TreePine,
+                  targetTab: "projects",
+                },
+                {
+                  label: "Upcoming Events",
+                  value: data.stats.upcomingEvents,
+                  sub: "Scheduled community events",
+                  icon: CalendarDays,
+                  targetTab: "events",
+                },
+                {
+                  label: "Pending Applications",
+                  value: data.stats.pendingApplications,
+                  sub: "Awaiting admin review",
+                  icon: ShieldCheck,
+                  targetTab: "memberships",
+                },
+              ];
+
               return (
                 <div className="space-y-6">
+                  {/* Executive Welcome Banner */}
+                  <div className="relative overflow-hidden rounded-3xl bg-[#133124] p-6 text-white shadow-md sm:p-7">
+                    <img
+                      src="/image.png"
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#133124]/90 via-[#1b4332]/75 to-[#133124]/60" />
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-extrabold sm:text-2xl">
+                          Welcome back, {data.currentAdmin?.fullName || "Administrator"}
+                        </h2>
+                        <p className="mt-1 text-xs text-[#cfe5d7]">
+                          Monitor real-time trust metrics, donations, memberships, and community drives.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTab("donations");
+                            setShowAddDonation(true);
+                          }}
+                          className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#133124] shadow-sm transition hover:bg-[#e9f5ec]"
+                        >
+                          + Add Donation
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTab("memberships");
+                            setShowAddMember(true);
+                          }}
+                          className="rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+                        >
+                          + Add Member
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTab("events")}
+                          className="rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+                        >
+                          Publish Event
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Interactive KPI Cards */}
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {[
-                      { label: "Total Members", value: data.stats.totalMembers, icon: Users },
-                      { label: "Total Volunteers", value: data.stats.totalVolunteers, icon: Award },
-                      {
-                        label: "Verified Donations",
-                        value: `₹${data.stats.totalDonationsInr.toLocaleString("en-IN")} (${data.stats.verifiedDonationsCount})`,
-                        icon: HeartHandshake,
-                      },
-                      { label: "Active Projects", value: data.stats.activeProjects, icon: TreePine },
-                      { label: "Upcoming Events", value: data.stats.upcomingEvents, icon: CalendarDays },
-                      { label: "Pending Applications", value: data.stats.pendingApplications, icon: ShieldCheck },
-                    ].map((kpi) => {
+                    {kpis.map((kpi) => {
                       const Icon = kpi.icon;
                       return (
-                        <div
+                        <button
                           key={kpi.label}
-                          className="flex items-start justify-between rounded-2xl border border-[#dcece3] bg-white p-5 shadow-sm"
+                          type="button"
+                          onClick={() => setTab(kpi.targetTab)}
+                          className="group flex items-start justify-between rounded-2xl border border-[#dcece3] bg-white p-5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#40916c] hover:shadow-md"
                         >
                           <div>
-                            <p className="text-xs font-bold uppercase tracking-wider text-[#1b4332]">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#40916c]">
                               {kpi.label}
                             </p>
                             <p className="mt-2 text-2xl font-extrabold text-[#133124] sm:text-3xl">
                               {kpi.value}
                             </p>
+                            <p className="mt-1 text-[11px] text-[#2d6a4f]">{kpi.sub}</p>
                           </div>
-                          <div className="rounded-xl bg-[#e9f5ec] p-2.5 text-[#1b4332]">
+                          <div className="rounded-2xl bg-[#e9f5ec] p-3 text-[#1b4332] transition group-hover:bg-[#1b4332] group-hover:text-white">
                             <Icon className="h-5 w-5" />
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -903,30 +1157,37 @@ export default function AdminDashboardPage() {
                   {/* Graphs Row */}
                   <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
                     {/* Vertical Bar Graph */}
-                    <div className="rounded-2xl border border-[#dcece3] bg-white p-6 shadow-sm">
+                    <div className="rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm">
                       <div className="flex items-center justify-between">
                         <div>
                           <h2 className="text-base font-extrabold text-[#133124]">
                             Platform Activity Overview
                           </h2>
-                          <p className="text-xs text-[#1b4332]">
-                            Live counts across members, volunteers, projects, events, and cases
+                          <p className="text-xs text-[#2d6a4f]">
+                            Live distribution across members, volunteers, projects, events, and cases
                           </p>
                         </div>
-                        <span className="rounded-full bg-[#e9f5ec] px-3 py-1 text-[11px] font-bold text-[#1b4332]">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e9f5ec] px-3 py-1 text-[11px] font-bold text-[#1b4332]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#40916c]" />
                           Live DB
                         </span>
                       </div>
 
-                      <div className="mt-8 grid h-52 grid-cols-6 items-end gap-3 border-b border-[#dcece3] pb-2 sm:gap-5">
+                      <div className="relative mt-8 grid h-52 grid-cols-6 items-end gap-3 border-b border-[#dcece3] pb-2 sm:gap-5">
                         {barMetrics.map((m) => {
-                          const heightPct = m.value > 0 ? Math.max(12, Math.round((m.value / maxMetric) * 100)) : 4;
+                          const heightPct =
+                            m.value > 0 ? Math.max(14, Math.round((m.value / maxMetric) * 100)) : 6;
                           return (
-                            <div key={m.label} className="flex h-full flex-col items-center justify-end gap-2">
-                              <span className="text-xs font-extrabold text-[#133124]">{m.value}</span>
-                              <div className="flex h-36 w-full max-w-[44px] items-end rounded-t-xl bg-[#f4f9f4] p-1">
+                            <div
+                              key={m.label}
+                              className="group flex h-full flex-col items-center justify-end gap-2"
+                            >
+                              <span className="text-xs font-extrabold text-[#133124]">
+                                {m.value}
+                              </span>
+                              <div className="flex h-36 w-full max-w-[46px] items-end rounded-t-xl bg-[#f4f9f4] p-1">
                                 <div
-                                  className={`w-full rounded-t-lg transition-all duration-500 ${m.color}`}
+                                  className={`w-full rounded-t-lg transition-all duration-500 group-hover:opacity-90 ${m.color}`}
                                   style={{ height: `${heightPct}%` }}
                                 />
                               </div>
@@ -947,12 +1208,12 @@ export default function AdminDashboardPage() {
                     </div>
 
                     {/* Donations & Verification Summary */}
-                    <div className="flex flex-col justify-between rounded-2xl border border-[#dcece3] bg-white p-6 shadow-sm">
+                    <div className="flex flex-col justify-between rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm">
                       <div>
                         <h2 className="text-base font-extrabold text-[#133124]">
                           Donations &amp; Verification
                         </h2>
-                        <p className="text-xs text-[#1b4332]">
+                        <p className="text-xs text-[#2d6a4f]">
                           Server-verified contribution &amp; impact summary
                         </p>
 
@@ -972,13 +1233,19 @@ export default function AdminDashboardPage() {
                             <p className="text-lg font-extrabold text-[#133124]">
                               ₹{data.stats.totalDonationsInr.toLocaleString("en-IN")}
                             </p>
-                            <p className="text-[11px] text-[#1b4332]">
+                            <p className="text-[11px] text-[#2d6a4f]">
                               {data.stats.verifiedDonationsCount} verified of {totalDonCount} total
                             </p>
                           </div>
                         </div>
 
                         <div className="mt-6 space-y-2 border-t border-[#e9f5ec] pt-4 text-xs">
+                          <div className="flex justify-between">
+                            <span className="text-[#1b4332]">Donor Accounts</span>
+                            <span className="font-bold text-[#133124]">
+                              {data.donorMembers?.length ?? 0}
+                            </span>
+                          </div>
                           <div className="flex justify-between">
                             <span className="text-[#1b4332]">Women Safety Cases</span>
                             <span className="font-bold text-[#133124]">
@@ -992,11 +1259,99 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setTab("donations")}
-                          className="rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white"
+                          className="rounded-full bg-[#1b4332] px-4 py-2 text-[11px] font-bold text-white transition hover:bg-[#133124]"
                         >
                           View Donations
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setTab("donors")}
+                          className="rounded-full border border-[#dcece3] px-4 py-2 text-[11px] font-bold text-[#1b4332] transition hover:bg-[#f7fcf8]"
+                        >
+                          Donor Profiles
+                        </button>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Recent Activity Snapshot */}
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <div className="rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold text-[#133124]">
+                          Recent Donations
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setTab("donations")}
+                          className="text-xs font-bold text-[#1b4332] underline"
+                        >
+                          View all
+                        </button>
+                      </div>
+                      {data.donations.length === 0 ? (
+                        <p className="mt-4 text-xs text-[#2d6a4f]">
+                          No donations recorded yet.
+                        </p>
+                      ) : (
+                        <div className="mt-3 divide-y divide-[#f0f7f2] text-xs">
+                          {data.donations.slice(0, 4).map((d) => (
+                            <div
+                              key={d.id}
+                              className="flex items-center justify-between gap-2 py-2.5"
+                            >
+                              <div>
+                                <p className="font-bold text-[#133124]">{d.donorName}</p>
+                                <p className="text-[11px] text-[#2d6a4f]">
+                                  {d.paymentType} • {d.purpose}
+                                </p>
+                              </div>
+                              <span className="font-extrabold text-[#1b4332]">
+                                ₹{Math.round(d.amountInPaise / 100).toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold text-[#133124]">
+                          Recent Audit Activity
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setTab("audit")}
+                          className="text-xs font-bold text-[#1b4332] underline"
+                        >
+                          Full log
+                        </button>
+                      </div>
+                      {data.auditLogs.length === 0 ? (
+                        <p className="mt-4 text-xs text-[#2d6a4f]">
+                          No audit logs recorded yet.
+                        </p>
+                      ) : (
+                        <div className="mt-3 divide-y divide-[#f0f7f2] text-xs">
+                          {data.auditLogs.slice(0, 4).map((log) => (
+                            <div
+                              key={log.id}
+                              className="flex items-center justify-between gap-2 py-2.5"
+                            >
+                              <div>
+                                <p className="font-bold text-[#133124]">{log.action}</p>
+                                <p className="text-[11px] text-[#2d6a4f]">
+                                  {log.entityType} • {log.actor?.email || "System"}
+                                </p>
+                              </div>
+                              <span className="text-[11px] text-[#2d6a4f]">
+                                {new Date(log.createdAt).toLocaleDateString("en-IN")}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1246,25 +1601,28 @@ export default function AdminDashboardPage() {
                               value={mTier}
                               onChange={(e) => {
                                 const nextTier = e.target.value as
-                                  | "STUDENT"
-                                  | "ANNUAL"
-                                  | "LIFETIME"
-                                  | "PATRON";
+                                  | "NATUREPRENEUR"
+                                  | "GREEN_PATRON"
+                                  | "EARTH_GUARDIAN"
+                                  | "LEGACY_AMBASSADOR"
+                                  | "GLOBAL_NATURE_LEADER";
                                 setMTier(nextTier);
                                 const defaults = {
-                                  STUDENT: 5000,
-                                  ANNUAL: 50000,
-                                  LIFETIME: 100000,
-                                  PATRON: 1000000,
+                                  NATUREPRENEUR: 1000,
+                                  GREEN_PATRON: 10000,
+                                  EARTH_GUARDIAN: 100000,
+                                  LEGACY_AMBASSADOR: 1000000,
+                                  GLOBAL_NATURE_LEADER: 10000000,
                                 };
                                 setMAmountInr(defaults[nextTier]);
                               }}
                               className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 font-semibold"
                             >
-                              <option value="STUDENT">Associate (₹5,000+)</option>
-                              <option value="ANNUAL">Annual (₹50,000+)</option>
-                              <option value="LIFETIME">Lifetime (₹1,00,000+)</option>
-                              <option value="PATRON">Patron (₹10,00,000+)</option>
+                              <option value="NATUREPRENEUR">AYKON Naturepreneur (₹1,000)</option>
+                              <option value="GREEN_PATRON">AYKON Green Patron (₹10,000)</option>
+                              <option value="EARTH_GUARDIAN">AYKON Earth Guardian (₹1,00,000)</option>
+                              <option value="LEGACY_AMBASSADOR">AYKON Legacy Ambassador (₹10,00,000)</option>
+                              <option value="GLOBAL_NATURE_LEADER">AYKON Global Nature Leader (₹1,00,00,000)</option>
                             </select>
                             <input
                               type="number"
@@ -1336,7 +1694,8 @@ export default function AdminDashboardPage() {
                               <th className="py-2.5 pr-3 font-bold">Location</th>
                               <th className="py-2.5 pr-3 font-bold">Plan / Card</th>
                               <th className="py-2.5 pr-3 font-bold">Status</th>
-                              <th className="py-2.5 font-bold">Joined</th>
+                              <th className="py-2.5 pr-3 font-bold">Joined</th>
+                              <th className="py-2.5 font-bold">Action</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#eef6f0]">
@@ -1397,8 +1756,19 @@ export default function AdminDashboardPage() {
                                       {mem.status}
                                     </span>
                                   </td>
-                                  <td className="py-3 text-[#2d6a4f]">
+                                  <td className="py-3 pr-3 text-[#2d6a4f]">
                                     {new Date(mem.joinedAt ?? mem.createdAt).toLocaleDateString()}
+                                  </td>
+                                  <td className="py-3">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        deleteRecord("MEMBER", mem.id, mem.user.fullName)
+                                      }
+                                      className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                                    >
+                                      Delete
+                                    </button>
                                   </td>
                                 </tr>
                               );
@@ -1520,6 +1890,13 @@ export default function AdminDashboardPage() {
                         className="rounded-full border border-red-300 px-4 py-1.5 font-bold text-red-700"
                       >
                         Reject
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecord("VOLUNTEER", v.id, v.user.fullName)}
+                        className="rounded-full border border-red-200 px-4 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                      >
+                        Delete
                       </button>
                     </div>
                   </div>
@@ -1656,10 +2033,228 @@ export default function AdminDashboardPage() {
                           >
                             Mark Resolved
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWomenChatCase(wc);
+                              setWomenChatNote(wc.adminNotes || "");
+                            }}
+                            className="rounded-full border border-[#1b4332] bg-[#e9f5ec] px-3.5 py-1.5 font-bold text-[#133124] hover:bg-[#dcece3]"
+                          >
+                            Chat with Women
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWomenCallCase(wc);
+                              setWomenCallNote(wc.adminNotes || "");
+                            }}
+                            className="rounded-full border border-[#40916c] bg-white px-3.5 py-1.5 font-bold text-[#1b4332] hover:bg-[#f7fcf8]"
+                          >
+                            Call Assistant
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteRecord("WOMEN_CASE", wc.id, wc.caseCode)}
+                            className="rounded-full border border-red-200 px-3.5 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                          >
+                            Delete
+                          </button>
                         </div>
                       </div>
                     </div>
                   ))
+                )}
+
+                {womenChatCase && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-lg space-y-4 rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl">
+                      <div className="flex items-start justify-between gap-2 border-b border-[#eef6f0] pb-3">
+                        <div>
+                          <h3 className="text-base font-extrabold text-[#133124]">
+                            Chat with Women — {womenChatCase.caseCode}
+                          </h3>
+                          <p className="text-[11px] text-[#2d6a4f]">
+                            Reporter:{" "}
+                            {womenChatCase.isAnonymous
+                              ? "Anonymous"
+                              : `${womenChatCase.reporterName || "N/A"} (${
+                                  womenChatCase.reporterPhone || "No phone"
+                                })`}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setWomenChatCase(null)}
+                          className="rounded-lg p-1 text-[#1b4332] hover:bg-[#e9f5ec]"
+                          aria-label="Close chat"
+                        >
+                          <X className="h-5 w-5" />
+                        </button>
+                      </div>
+
+                      <div className="rounded-2xl bg-[#f7fcf8] p-3.5">
+                        <p className="font-bold text-[#133124]">Case Summary</p>
+                        <p className="mt-1 text-[#1b4332]">{womenChatCase.description}</p>
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-[#1b4332]">
+                          Support Message / Case Response
+                        </label>
+                        <textarea
+                          rows={3}
+                          placeholder="Type a supportive response or guidance note..."
+                          value={womenChatNote}
+                          onChange={(e) => setWomenChatNote(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                        {!womenChatCase.isAnonymous && womenChatCase.reporterPhone ? (
+                          <a
+                            href={`https://wa.me/${womenChatCase.reporterPhone.replace(
+                              /\D/g,
+                              ""
+                            )}?text=${encodeURIComponent(
+                              `Hello ${
+                                womenChatCase.reporterName || ""
+                              }, this is AYKON Foundation Trust (R) Women Safety Support Desk regarding case ${
+                                womenChatCase.caseCode
+                              }. ${womenChatNote || "How can we assist you right now?"}`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-full bg-[#1b4332] px-4 py-2 font-bold text-white hover:bg-[#133124]"
+                          >
+                            Open WhatsApp Chat
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-[#2d6a4f]">
+                            No direct phone available for WhatsApp; save note to case record.
+                          </span>
+                        )}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setWomenChatCase(null)}
+                            className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                          >
+                            Close
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await updateSafetyCase(
+                                womenChatCase.id,
+                                "IN_PROGRESS",
+                                womenChatNote || "Support chat initiated with reporter."
+                              );
+                              setWomenChatCase(null);
+                            }}
+                            className="rounded-full bg-[#40916c] px-4 py-2 font-bold text-white"
+                          >
+                            Save Message &amp; Set In Progress
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {womenCallCase && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-lg space-y-4 rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl">
+                      <div className="flex items-start justify-between gap-2 border-b border-[#eef6f0] pb-3">
+                        <div>
+                          <h3 className="text-base font-extrabold text-[#133124]">
+                            Call Assistant — {womenCallCase.caseCode}
+                          </h3>
+                          <p className="text-[11px] text-[#2d6a4f]">
+                            Urgency: <strong>{womenCallCase.urgency}</strong> •{" "}
+                            {womenCallCase.location}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setWomenCallCase(null)}
+                          className="rounded-lg p-1 text-[#1b4332] hover:bg-[#e9f5ec]"
+                          aria-label="Close call assistant"
+                        >
+                          <X className="h-5 w-5" />
+                        </button>
+                      </div>
+
+                      <div className="grid gap-2 rounded-2xl bg-[#f7fcf8] p-4 sm:grid-cols-2">
+                        {!womenCallCase.isAnonymous && womenCallCase.reporterPhone ? (
+                          <a
+                            href={`tel:${womenCallCase.reporterPhone}`}
+                            className="rounded-xl bg-[#1b4332] px-4 py-2.5 text-center font-bold text-white hover:bg-[#133124]"
+                          >
+                            Call Reporter ({womenCallCase.reporterPhone})
+                          </a>
+                        ) : (
+                          <div className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-center font-semibold text-[#2d6a4f]">
+                            Anonymous / No Phone
+                          </div>
+                        )}
+                        <a
+                          href="tel:181"
+                          className="rounded-xl border border-[#1b4332] bg-white px-4 py-2.5 text-center font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                        >
+                          Women Helpline: 181
+                        </a>
+                        <a
+                          href="tel:112"
+                          className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-center font-bold text-red-700"
+                        >
+                          Emergency Police: 112
+                        </a>
+                        <a
+                          href="tel:1091"
+                          className="rounded-xl border border-[#dcece3] bg-white px-4 py-2.5 text-center font-bold text-[#133124]"
+                        >
+                          Women Police Desk: 1091
+                        </a>
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-[#1b4332]">Call Log &amp; Action Taken</label>
+                        <textarea
+                          rows={3}
+                          placeholder="Record call summary, assistance provided, or referral details..."
+                          value={womenCallNote}
+                          onChange={(e) => setWomenCallNote(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setWomenCallCase(null)}
+                          className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                        >
+                          Close
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await updateSafetyCase(
+                              womenCallCase.id,
+                              "IN_PROGRESS",
+                              womenCallNote || "Call assistance completed by support coordinator."
+                            );
+                            setWomenCallCase(null);
+                          }}
+                          className="rounded-full bg-[#1b4332] px-4 py-2 font-bold text-white"
+                        >
+                          Save Call Log
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -1895,13 +2490,24 @@ export default function AdminDashboardPage() {
                           {filteredDonors.map((donor) => (
                             <tr key={donor.id} className="hover:bg-[#f7fcf8]">
                               <td className="py-3 pr-3">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedDonorId(donor.id)}
-                                  className="rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#133124]"
-                                >
-                                  View
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedDonorId(donor.id)}
+                                    className="rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#133124]"
+                                  >
+                                    View
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      deleteRecord("DONOR", donor.id, donor.fullName)
+                                    }
+                                    className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
                               </td>
                               <td className="py-3 pr-3">
                                 <p className="font-bold text-[#133124]">{donor.fullName}</p>
@@ -2194,17 +2800,30 @@ export default function AdminDashboardPage() {
                               {new Date(d.createdAt).toLocaleDateString("en-IN")}
                             </td>
                             <td className="p-3">
-                              {d.status === "PENDING" ? (
+                              <div className="flex items-center gap-1.5">
+                                {d.status === "PENDING" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => verifyDonationAndIssueTicket(d.id)}
+                                    className="rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white"
+                                  >
+                                    Verify
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => verifyDonationAndIssueTicket(d.id)}
-                                  className="rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white"
+                                  onClick={() =>
+                                    deleteRecord(
+                                      "DONATION",
+                                      d.id,
+                                      d.receipt?.receiptNumber || d.referenceCode
+                                    )
+                                  }
+                                  className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
                                 >
-                                  Verify
+                                  Delete
                                 </button>
-                              ) : (
-                                "—"
-                              )}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -2431,6 +3050,41 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setProjDesc(e.target.value)}
                     className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
                   />
+                  <div className="space-y-2 rounded-xl border border-[#dcece3] bg-[#f7fcf8] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#1b4332]">
+                        Project Cover Photo
+                      </span>
+                      <label className="cursor-pointer rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#133124]">
+                        {uploadingImage ? "Uploading..." : "Upload Image"}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={uploadingImage}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleAdminImageUpload(f, "aykon/projects", setProjCoverImageUrl);
+                            e.target.value = "";
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    {projCoverImageUrl && (
+                      <img
+                        src={projCoverImageUrl}
+                        alt="Project cover preview"
+                        className="h-32 w-full rounded-lg object-cover"
+                      />
+                    )}
+                    <input
+                      type="url"
+                      placeholder="Or paste cover image URL (optional)"
+                      value={projCoverImageUrl}
+                      onChange={(e) => setProjCoverImageUrl(e.target.value)}
+                      className="w-full rounded-lg border border-[#dcece3] bg-white px-3 py-1.5 text-xs"
+                    />
+                  </div>
                   <button
                     type="submit"
                     className="rounded-full bg-[#1b4332] px-5 py-2 text-xs font-bold text-white"
@@ -2443,12 +3097,21 @@ export default function AdminDashboardPage() {
                   {data.projects.map((p) => (
                     <div
                       key={p.id}
-                      className="rounded-2xl border border-[#dcece3] bg-white p-4 text-xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#dcece3] bg-white p-4 text-xs"
                     >
-                      <p className="text-sm font-bold">{p.title}</p>
-                      <p className="text-[#1b4332]">
-                        {p.location} • {p.treesPlanted}/{p.targetTrees} trees • {p.status}
-                      </p>
+                      <div>
+                        <p className="text-sm font-bold">{p.title}</p>
+                        <p className="text-[#1b4332]">
+                          {p.location} • {p.treesPlanted}/{p.targetTrees} trees • {p.status}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecord("PROJECT", p.id, p.title)}
+                        className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -2457,47 +3120,256 @@ export default function AdminDashboardPage() {
 
             {tab === "events" && (
               <div className="grid gap-6 lg:grid-cols-2">
-                <form
-                  onSubmit={createEvent}
-                  className="space-y-3 rounded-2xl border border-[#dcece3] bg-white p-6"
-                >
-                  <h2 className="font-bold">Create Event</h2>
-                  <input
-                    required
-                    placeholder="Event Title *"
-                    value={evTitle}
-                    onChange={(e) => setEvTitle(e.target.value)}
-                    className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
-                  />
-                  <input
-                    required
-                    placeholder="Location *"
-                    value={evLocation}
-                    onChange={(e) => setEvLocation(e.target.value)}
-                    className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
-                  />
-                  <input
-                    type="datetime-local"
-                    required
-                    value={evDate}
-                    onChange={(e) => setEvDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
-                  />
-                  <textarea
-                    required
-                    rows={3}
-                    placeholder="Description *"
-                    value={evDesc}
-                    onChange={(e) => setEvDesc(e.target.value)}
-                    className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-full bg-[#1b4332] px-5 py-2 text-xs font-bold text-white"
-                  >
-                    Create Event
-                  </button>
-                </form>
+                <div className="rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm">
+                  <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl bg-[#f7fcf8] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setEvFormMode("event")}
+                      className={`rounded-xl py-2 text-xs font-bold transition ${
+                        evFormMode === "event" ? "bg-[#1b4332] text-white" : "text-[#1b4332]"
+                      }`}
+                    >
+                      Create Event
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEvFormMode("campaign")}
+                      className={`rounded-xl py-2 text-xs font-bold transition ${
+                        evFormMode === "campaign" ? "bg-[#1b4332] text-white" : "text-[#1b4332]"
+                      }`}
+                    >
+                      Create Campaign
+                    </button>
+                  </div>
+
+                  {evFormMode === "event" ? (
+                    <form onSubmit={createEvent} className="space-y-4">
+                      <div>
+                        <h2 className="text-base font-extrabold text-[#133124]">
+                          Publish Upcoming Event
+                        </h2>
+                        <p className="text-xs text-[#2d6a4f]">
+                          Published events appear on /events and /volunteer for registrations.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-[#1b4332]">Event Title *</label>
+                        <input
+                          required
+                          placeholder="e.g. Mangalore Mega Sapling Drive"
+                          value={evTitle}
+                          onChange={(e) => setEvTitle(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                        />
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="text-xs font-bold text-[#1b4332]">Location *</label>
+                          <input
+                            required
+                            placeholder="City / Venue"
+                            value={evLocation}
+                            onChange={(e) => setEvLocation(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-bold text-[#1b4332]">
+                            Capacity (Optional)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="e.g. 100"
+                            value={evCapacity}
+                            onChange={(e) => setEvCapacity(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-[#1b4332]">
+                          Start Date &amp; Time *
+                        </label>
+                        <input
+                          type="datetime-local"
+                          required
+                          value={evDate}
+                          onChange={(e) => setEvDate(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-[#1b4332]">Description *</label>
+                        <textarea
+                          required
+                          rows={3}
+                          placeholder="Describe the event schedule, goals, and volunteer instructions..."
+                          value={evDesc}
+                          onChange={(e) => setEvDesc(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                        />
+                      </div>
+
+                      <div className="space-y-2 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#1b4332]">
+                            Event Photo (Optional)
+                          </span>
+                          <label className="cursor-pointer rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#133124]">
+                            {uploadingImage ? "Uploading..." : "Upload Photo"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              disabled={uploadingImage}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleAdminImageUpload(f, "aykon/events", setEvImageUrl);
+                                e.target.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                        {evImageUrl && (
+                          <img
+                            src={evImageUrl}
+                            alt="Event preview"
+                            className="h-32 w-full rounded-xl object-cover"
+                          />
+                        )}
+                        <input
+                          type="url"
+                          placeholder="Or paste event photo URL (optional)"
+                          value={evImageUrl}
+                          onChange={(e) => setEvImageUrl(e.target.value)}
+                          className="w-full rounded-lg border border-[#dcece3] bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full rounded-full bg-[#1b4332] py-3 text-xs font-bold text-white transition hover:bg-[#133124]"
+                      >
+                        Publish Event
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={createCampaign} className="space-y-4">
+                      <div>
+                        <h2 className="text-base font-extrabold text-[#133124]">
+                          Launch Campaign
+                        </h2>
+                        <p className="text-xs text-[#2d6a4f]">
+                          Published campaigns appear on /events and /volunteer.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-[#1b4332]">
+                          Campaign Title *
+                        </label>
+                        <input
+                          required
+                          placeholder="e.g. Green Mangalore 2026 Campaign"
+                          value={campTitle}
+                          onChange={(e) => setCampTitle(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                        />
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="text-xs font-bold text-[#1b4332]">
+                            Linked Project (Optional)
+                          </label>
+                          <select
+                            value={campProjectId}
+                            onChange={(e) => setCampProjectId(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#dcece3] bg-white px-3 py-2.5 text-sm"
+                          >
+                            <option value="">None</option>
+                            {data.projects.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs font-bold text-[#1b4332]">
+                            Start Date (Optional)
+                          </label>
+                          <input
+                            type="date"
+                            value={campDate}
+                            onChange={(e) => setCampDate(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-[#1b4332]">Description *</label>
+                        <textarea
+                          required
+                          rows={3}
+                          placeholder="Describe campaign objectives and community impact..."
+                          value={campDesc}
+                          onChange={(e) => setCampDesc(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                        />
+                      </div>
+
+                      <div className="space-y-2 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#1b4332]">
+                            Campaign Banner Photo (Optional)
+                          </span>
+                          <label className="cursor-pointer rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#133124]">
+                            {uploadingImage ? "Uploading..." : "Upload Photo"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              disabled={uploadingImage}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleAdminImageUpload(f, "aykon/events", setCampBannerUrl);
+                                e.target.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                        {campBannerUrl && (
+                          <img
+                            src={campBannerUrl}
+                            alt="Campaign banner preview"
+                            className="h-32 w-full rounded-xl object-cover"
+                          />
+                        )}
+                        <input
+                          type="url"
+                          placeholder="Or paste banner photo URL (optional)"
+                          value={campBannerUrl}
+                          onChange={(e) => setCampBannerUrl(e.target.value)}
+                          className="w-full rounded-lg border border-[#dcece3] bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full rounded-full bg-[#1b4332] py-3 text-xs font-bold text-white transition hover:bg-[#133124]"
+                      >
+                        Publish Campaign
+                      </button>
+                    </form>
+                  )}
+                </div>
 
                 <div className="space-y-4">
                   {data.events.map((ev) => (
@@ -2505,11 +3377,22 @@ export default function AdminDashboardPage() {
                       key={ev.id}
                       className="rounded-2xl border border-[#dcece3] bg-white p-4 text-xs"
                     >
-                      <p className="text-sm font-bold">{ev.title}</p>
-                      <p className="text-[#1b4332]">
-                        {new Date(ev.startDate).toLocaleString("en-IN")} • {ev.registrations.length}{" "}
-                        registrations
-                      </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-bold">{ev.title}</p>
+                          <p className="text-[#1b4332]">
+                            {new Date(ev.startDate).toLocaleString("en-IN")} •{" "}
+                            {ev.registrations.length} registrations
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteRecord("EVENT", ev.id, ev.title)}
+                          className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
                       {ev.registrations.map((r) => (
                         <div
                           key={r.id}
@@ -2538,6 +3421,37 @@ export default function AdminDashboardPage() {
                       ))}
                     </div>
                   ))}
+
+                  {(data.campaigns ?? []).length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      <h3 className="text-sm font-extrabold text-[#133124]">
+                        Published Campaigns ({data.campaigns?.length ?? 0})
+                      </h3>
+                      {(data.campaigns ?? []).map((c) => (
+                        <div
+                          key={c.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-[#dcece3] bg-white p-4 text-xs"
+                        >
+                          <div>
+                            <p className="text-sm font-bold text-[#133124]">{c.title}</p>
+                            <p className="text-[#1b4332]">
+                              Status: {c.status}
+                              {c.startDate
+                                ? ` • Starts ${new Date(c.startDate).toLocaleDateString("en-IN")}`
+                                : ""}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => deleteRecord("CAMPAIGN", c.id, c.title)}
+                            className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -2546,52 +3460,140 @@ export default function AdminDashboardPage() {
               <div className="grid gap-6 lg:grid-cols-2">
                 <form
                   onSubmit={addGalleryItem}
-                  className="space-y-3 rounded-2xl border border-[#dcece3] bg-white p-6"
+                  className="space-y-4 rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm"
                 >
-                  <h2 className="font-bold">Add Gallery Media</h2>
-                  <input
-                    required
-                    placeholder="Title *"
-                    value={galTitle}
-                    onChange={(e) => setGalTitle(e.target.value)}
-                    className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
-                  />
-                  <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#133124]">
+                      Add Gallery Photo / Video
+                    </h2>
+                    <p className="text-xs text-[#2d6a4f]">
+                      Upload field photos or add video links to the public AYKON Gallery.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-[#1b4332]">Media Title *</label>
                     <input
                       required
-                      placeholder="Category *"
-                      value={galCategory}
-                      onChange={(e) => setGalCategory(e.target.value)}
-                      className="rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      placeholder="e.g. Community Tree Plantation Drive"
+                      value={galTitle}
+                      onChange={(e) => setGalTitle(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
                     />
-                    <select
-                      value={galType}
-                      onChange={(e) => setGalType(e.target.value as "PHOTO" | "VIDEO")}
-                      className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="PHOTO">PHOTO</option>
-                      <option value="VIDEO">VIDEO</option>
-                    </select>
                   </div>
-                  <input
-                    type="url"
-                    required
-                    placeholder="Media URL *"
-                    value={galUrl}
-                    onChange={(e) => setGalUrl(e.target.value)}
-                    className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
-                  />
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs font-bold text-[#1b4332]">Category *</label>
+                      <input
+                        required
+                        placeholder="Plantation / Community / Event"
+                        value={galCategory}
+                        onChange={(e) => setGalCategory(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-[#1b4332]">Media Type</label>
+                      <select
+                        value={galType}
+                        onChange={(e) => setGalType(e.target.value as "PHOTO" | "VIDEO")}
+                        className="mt-1 w-full rounded-xl border border-[#dcece3] bg-white px-3.5 py-2.5 text-sm"
+                      >
+                        <option value="PHOTO">Photo</option>
+                        <option value="VIDEO">Video</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {galType === "PHOTO" && (
+                    <div className="space-y-2 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-[#133124]">Upload Photo</p>
+                          <p className="text-[11px] text-[#2d6a4f]">
+                            JPG, PNG, or WebP (max 10 MB)
+                          </p>
+                        </div>
+                        <label className="cursor-pointer rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#133124]">
+                          {uploadingImage ? "Uploading..." : "Choose Photo"}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={uploadingImage}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) handleAdminImageUpload(f, "aykon/media", setGalUrl);
+                              e.target.value = "";
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      {galUrl && (
+                        <img
+                          src={galUrl}
+                          alt="Media preview"
+                          className="h-40 w-full rounded-xl object-cover"
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="text-xs font-bold text-[#1b4332]">
+                      {galType === "PHOTO" ? "Photo URL (Optional)" : "Video URL *"}
+                    </label>
+                    <input
+                      type="url"
+                      required={galType === "VIDEO"}
+                      placeholder={
+                        galType === "PHOTO"
+                          ? "Auto-filled after upload or paste image URL"
+                          : "Paste YouTube / video URL"
+                      }
+                      value={galUrl}
+                      onChange={(e) => setGalUrl(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-[#1b4332]">
+                      Description / Caption (Shown on Hover)
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Short description of this photo or event moment..."
+                      value={galCaption}
+                      onChange={(e) => setGalCaption(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                    />
+                  </div>
+
                   <button
                     type="submit"
-                    className="rounded-full bg-[#1b4332] px-5 py-2 text-xs font-bold text-white"
+                    className="w-full rounded-full bg-[#1b4332] py-3 text-xs font-bold text-white transition hover:bg-[#133124]"
                   >
                     Publish Media
                   </button>
                 </form>
                 <div className="space-y-2">
                   {data.gallery.map((g) => (
-                    <div key={g.id} className="rounded-xl border border-[#dcece3] bg-white p-3 text-xs">
-                      <strong>{g.title}</strong> ({g.mediaType} • {g.category})
+                    <div
+                      key={g.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#dcece3] bg-white p-3 text-xs"
+                    >
+                      <div>
+                        <strong>{g.title}</strong> ({g.mediaType} • {g.category})
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecord("PHOTO", g.id, g.title)}
+                        className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -2645,12 +3647,24 @@ export default function AdminDashboardPage() {
                 </form>
                 <div className="space-y-2">
                   {data.courses.map((c) => (
-                    <div key={c.id} className="rounded-xl border border-[#dcece3] bg-white p-4 text-xs">
-                      <p className="text-sm font-bold">{c.title}</p>
-                      <p className="text-[#1b4332]">
-                        {c.instructor} • {c._count.materials} lessons • {c._count.enrollments}{" "}
-                        enrolled
-                      </p>
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#dcece3] bg-white p-4 text-xs"
+                    >
+                      <div>
+                        <p className="text-sm font-bold">{c.title}</p>
+                        <p className="text-[#1b4332]">
+                          {c.instructor} • {c._count.materials} lessons • {c._count.enrollments}{" "}
+                          enrolled
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecord("COURSE", c.id, c.title)}
+                        className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -2699,9 +3713,21 @@ export default function AdminDashboardPage() {
                 </form>
                 <div className="space-y-2">
                   {data.announcements.map((a) => (
-                    <div key={a.id} className="rounded-xl border border-[#dcece3] bg-white p-4 text-xs">
-                      <p className="font-bold">{a.title}</p>
-                      <p className="text-[#1b4332]">Audience: {a.audience}</p>
+                    <div
+                      key={a.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#dcece3] bg-white p-4 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold">{a.title}</p>
+                        <p className="text-[#1b4332]">Audience: {a.audience}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecord("ANNOUNCEMENT", a.id, a.title)}
+                        className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
                     </div>
                   ))}
                 </div>

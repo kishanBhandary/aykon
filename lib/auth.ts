@@ -10,6 +10,7 @@ export type AuthUser = {
   email: string;
   fullName: string;
   phone: string | null;
+  avatarUrl: string | null;
   role: UserRole;
   isActive: boolean;
   preferredLang: string;
@@ -138,6 +139,7 @@ export async function getCurrentUser(request?: NextRequest): Promise<AuthUser | 
     email: dbUser.email,
     fullName: dbUser.fullName,
     phone: dbUser.phone,
+    avatarUrl: dbUser.avatarUrl,
     role: dbUser.role,
     isActive: dbUser.isActive,
     preferredLang: dbUser.preferredLang,

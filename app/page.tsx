@@ -1,6 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { HomeClient, type FeaturedProject, type HomeStats } from "@/components/HomeClient";
+import {
+  HomeClient,
+  type FeaturedProject,
+  type HomeStats,
+  type HomeSupporter,
+} from "@/components/HomeClient";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 async function HomeDataLoader() {
@@ -14,10 +19,19 @@ async function HomeDataLoader() {
     dbConnected: false,
   };
   let featuredProjects: FeaturedProject[] = [];
+  let supporters: HomeSupporter[] = [];
 
   if (isDatabaseConfigured()) {
     try {
-      const [projectAgg, projectCount, eventCount, volunteerCount, projects] = await Promise.all([
+      const [
+        projectAgg,
+        projectCount,
+        eventCount,
+        volunteerCount,
+        projects,
+        recentDonations,
+        approvedMembers,
+      ] = await Promise.all([
         prisma.project.aggregate({
           where: { isApproved: true },
           _sum: { treesPlanted: true },
@@ -40,6 +54,25 @@ async function HomeDataLoader() {
             category: true,
           },
         }),
+        prisma.donation.findMany({
+          where: { status: "VERIFIED", isAnonymous: false },
+          include: { user: { select: { avatarUrl: true } } },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        }),
+        prisma.member.findMany({
+          where: { status: "APPROVED" },
+          include: {
+            user: { select: { fullName: true, avatarUrl: true } },
+            memberships: {
+              where: { status: "APPROVED" },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+            },
+          },
+          orderBy: { joinedAt: "desc" },
+          take: 20,
+        }),
       ]);
 
       stats = {
@@ -50,12 +83,38 @@ async function HomeDataLoader() {
         dbConnected: true,
       };
       featuredProjects = projects;
+
+      const donorItems: HomeSupporter[] = recentDonations.map((d) => ({
+        id: `don-${d.id}`,
+        name: d.donorName,
+        avatarUrl: d.user?.avatarUrl ?? null,
+        badge: "DONOR",
+        detail: `₹${Math.round(d.amountInPaise / 100).toLocaleString("en-IN")}`,
+        subtext: d.purpose,
+      }));
+
+      const memberItems: HomeSupporter[] = approvedMembers.map((m) => ({
+        id: `mem-${m.id}`,
+        name: m.user.fullName,
+        avatarUrl: m.user.avatarUrl ?? null,
+        badge: "MEMBER",
+        detail: m.memberships[0]?.tier ? `${m.memberships[0].tier} MEMBER` : m.memberCode,
+        subtext: m.city || "AYKON Member",
+      }));
+
+      supporters = [...memberItems, ...donorItems];
     } catch {
       // Database unreachable; render honest zeroed state
     }
   }
 
-  return <HomeClient stats={stats} featuredProjects={featuredProjects} />;
+  return (
+    <HomeClient
+      stats={stats}
+      featuredProjects={featuredProjects}
+      supporters={supporters}
+    />
+  );
 }
 
 export default function HomePage() {
@@ -71,6 +130,7 @@ export default function HomePage() {
             dbConnected: false,
           }}
           featuredProjects={[]}
+          supporters={[]}
         />
       }
     >

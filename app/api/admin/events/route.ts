@@ -16,6 +16,47 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
+    if (body.action === "CREATE_CAMPAIGN") {
+      const campSchema = z.object({
+        title: z.string().trim().min(3, "Campaign title is required").max(160),
+        slug: z.string().trim().min(3).max(120),
+        description: z.string().trim().min(10, "Description must be at least 10 characters").max(4000),
+        projectId: z.string().trim().optional().nullable(),
+        bannerUrl: z.string().url().optional().nullable(),
+        startDate: z.string().optional().nullable(),
+      });
+      const parsedCamp = campSchema.safeParse(body);
+      if (!parsedCamp.success) {
+        return NextResponse.json(
+          { error: parsedCamp.error.issues[0]?.message || "Invalid campaign details" },
+          { status: 400 }
+        );
+      }
+
+      const campaign = await prisma.campaign.create({
+        data: {
+          title: parsedCamp.data.title,
+          slug: parsedCamp.data.slug,
+          description: parsedCamp.data.description,
+          projectId: parsedCamp.data.projectId || null,
+          bannerUrl: parsedCamp.data.bannerUrl || null,
+          startDate: parsedCamp.data.startDate ? new Date(parsedCamp.data.startDate) : null,
+          status: "ACTIVE",
+          isPublished: true,
+        },
+      });
+
+      await logAudit({
+        actorId: admin.id,
+        action: "CAMPAIGN_CREATED",
+        entityType: "Campaign",
+        entityId: campaign.id,
+        ipAddress: getClientIp(request),
+      });
+
+      return NextResponse.json({ ok: true, campaign }, { status: 201 });
+    }
+
     if (body.action === "CREATE_LUCKY_DRAW") {
       const ldSchema = z.object({
         title: z.string().trim().min(3),

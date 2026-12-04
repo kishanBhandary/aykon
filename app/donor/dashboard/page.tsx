@@ -24,6 +24,7 @@ type DonorDashboardData = {
     email: string;
     fullName: string;
     phone: string | null;
+    avatarUrl?: string | null;
   };
   member: {
     id: string;
@@ -109,6 +110,34 @@ export default function DonorDashboardPage() {
   const [profPincode, setProfPincode] = useState("");
   const [profOccupation, setProfOccupation] = useState("");
   const [profMsg, setProfMsg] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setProfMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload/profile-photo", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setProfMsg("Profile photo uploaded & saved!");
+        await loadDashboard();
+      } else {
+        setProfMsg(json.error || "Failed to upload photo");
+      }
+    } catch {
+      setProfMsg("Network error while uploading photo");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
 
   const [latestReward, setLatestReward] = useState<{
     receiptId: string | null;
@@ -744,6 +773,36 @@ export default function DonorDashboardPage() {
                       {profMsg}
                     </p>
                   )}
+
+                  <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#e5f0e8] bg-[#f7fcf8] p-4">
+                    {data.user.avatarUrl ? (
+                      <img
+                        src={data.user.avatarUrl}
+                        alt={data.user.fullName}
+                        className="h-16 w-16 rounded-full border-2 border-[#1b4332] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#1b4332] text-lg font-extrabold text-white">
+                        {data.user.fullName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#133124]">Profile Photo</p>
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#1b4332] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#133124]">
+                        {uploadingPhoto ? "Uploading..." : "Upload Photo"}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={uploadingPhoto}
+                          onChange={handlePhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <p className="text-[11px] text-[#2d6a4f]">
+                        JPG, PNG, or WebP (max 5 MB). Displayed on our Supporters Wall.
+                      </p>
+                    </div>
+                  </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>

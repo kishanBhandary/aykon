@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
       donations,
       projects,
       events,
+      campaigns,
       gallery,
       courses,
       announcements,
@@ -77,6 +78,10 @@ export async function GET(request: NextRequest) {
       prisma.event.findMany({
         include: { registrations: true },
         orderBy: { startDate: "desc" },
+        take: 30,
+      }),
+      prisma.campaign.findMany({
+        orderBy: { createdAt: "desc" },
         take: 30,
       }),
       prisma.gallery.findMany({ orderBy: { createdAt: "desc" }, take: 40 }),
@@ -158,6 +163,7 @@ export async function GET(request: NextRequest) {
       donations,
       projects,
       events,
+      campaigns,
       gallery,
       courses,
       announcements,
