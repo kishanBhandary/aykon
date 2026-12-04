@@ -18,8 +18,8 @@ export function Footer() {
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#133124]/70 via-[#133124]/45 to-[#133124]/25" />
-      <div className="relative z-10 mx-auto grid max-w-[1300px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-5 lg:px-8">
-        <div>
+      <div className="relative z-10 mx-auto grid max-w-[1300px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-6 lg:px-8">
+        <div className="lg:col-span-2">
           <div className="inline-flex items-center rounded-2xl bg-white/95 px-4 py-2.5 shadow-md">
             <Image
               src="/logo.png"
@@ -39,74 +39,8 @@ export function Footer() {
             <br />
             Founder &amp; CEO: Ajay Kumar
           </p>
-        </div>
 
-        <div>
-          <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
-            {t.footer.quickLinks}
-          </h4>
-          <ul className="mt-4 space-y-3 text-sm text-[#ebf7ee]">
-            <li>
-              <Link href="/" className="hover:text-[#9fd9b6]">
-                {t.nav.home}
-              </Link>
-            </li>
-            <li>
-              <Link href="/foundation" className="hover:text-[#9fd9b6]">
-                {t.nav.foundation}
-              </Link>
-            </li>
-            <li>
-              <Link href="/events" className="hover:text-[#9fd9b6]">
-                {t.nav.eventsCampaigns}
-              </Link>
-            </li>
-            <li>
-              <Link href="/media/gallery" className="hover:text-[#9fd9b6]">
-                {t.nav.photoGallery}
-              </Link>
-            </li>
-            <li>
-              <Link href="/academy" className="hover:text-[#9fd9b6]">
-                {t.nav.academy}
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
-            {t.footer.getInvolved}
-          </h4>
-          <ul className="mt-4 space-y-3 text-sm text-[#ebf7ee]">
-            <li>
-              <Link href="/donate" className="hover:text-[#9fd9b6]">
-                {t.brand.donateNow}
-              </Link>
-            </li>
-            <li>
-              <Link href="/membership" className="hover:text-[#9fd9b6]">
-                {t.nav.becomeMember}
-              </Link>
-            </li>
-            <li>
-              <Link href="/volunteer" className="hover:text-[#9fd9b6]">
-                {t.nav.volunteerWithUs}
-              </Link>
-            </li>
-            <li>
-              <Link href="/contact" className="hover:text-[#9fd9b6]">
-                {t.nav.contact}
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
-            {t.footer.followUs}
-          </h4>
-          <div className="mt-4 flex items-center gap-3">
+          <div className="mt-5 flex items-center gap-3">
             <a
               href="https://youtube.com"
               target="_blank"
@@ -148,18 +82,184 @@ export function Footer() {
 
         <div>
           <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
-            {t.footer.contactUs}
+            {t.nav.foundation}
           </h4>
-          <div className="mt-4 space-y-3 text-sm text-[#ebf7ee]">
+          <ul className="mt-4 space-y-2.5 text-sm text-[#ebf7ee]">
+            <li>
+              <Link href="/" className="hover:text-[#9fd9b6]">
+                {t.nav.home}
+              </Link>
+            </li>
+            <li>
+              <Link href="/foundation" className="hover:text-[#9fd9b6]">
+                {t.nav.foundation}
+              </Link>
+            </li>
+            <li>
+              <Link href="/foundation/our-story" className="hover:text-[#9fd9b6]">
+                {t.nav.ourStory}
+              </Link>
+            </li>
+            <li>
+              <Link href="/foundation/vision-mission" className="hover:text-[#9fd9b6]">
+                {t.nav.visionMission}
+              </Link>
+            </li>
+            <li>
+              <Link href="/foundation/leadership" className="hover:text-[#9fd9b6]">
+                {t.nav.leadership}
+              </Link>
+            </li>
+            <li>
+              <Link href="/foundation/our-team" className="hover:text-[#9fd9b6]">
+                {t.nav.ourTeam}
+              </Link>
+            </li>
+            <li>
+              <Link href="/foundation/our-values" className="hover:text-[#9fd9b6]">
+                {t.nav.ourValues}
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
+            {t.nav.initiatives}
+          </h4>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#ebf7ee]">
+            <li>
+              <Link href="/initiatives" className="hover:text-[#9fd9b6]">
+                {t.nav.initiatives}
+              </Link>
+            </li>
+            <li>
+              <Link href="/projects" className="hover:text-[#9fd9b6]">
+                {t.nav.treePlantation}
+              </Link>
+            </li>
+            <li>
+              <Link href="/initiatives/environmental-projects" className="hover:text-[#9fd9b6]">
+                {t.nav.environmentalProjects}
+              </Link>
+            </li>
+            <li>
+              <Link href="/initiatives/social-welfare" className="hover:text-[#9fd9b6]">
+                {t.nav.socialWelfare}
+              </Link>
+            </li>
+            <li>
+              <Link href="/initiatives/education" className="hover:text-[#9fd9b6]">
+                {t.nav.education}
+              </Link>
+            </li>
+            <li>
+              <Link href="/initiatives/community-development" className="hover:text-[#9fd9b6]">
+                {t.nav.communityDevelopment}
+              </Link>
+            </li>
+            <li>
+              <Link href="/women-empowerment" className="hover:text-[#9fd9b6]">
+                {t.nav.womenSafety}
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
+            {t.footer.getInvolved}
+          </h4>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#ebf7ee]">
+            <li>
+              <Link href="/donate" className="hover:text-[#9fd9b6]">
+                {t.brand.donateNow}
+              </Link>
+            </li>
+            <li>
+              <Link href="/membership" className="hover:text-[#9fd9b6]">
+                {t.nav.becomeMember}
+              </Link>
+            </li>
+            <li>
+              <Link href="/volunteer" className="hover:text-[#9fd9b6]">
+                {t.nav.volunteerWithUs}
+              </Link>
+            </li>
+            <li>
+              <Link href="/events" className="hover:text-[#9fd9b6]">
+                {t.nav.eventsCampaigns}
+              </Link>
+            </li>
+            <li>
+              <Link href="/partners" className="hover:text-[#9fd9b6]">
+                {t.nav.becomePartner}
+              </Link>
+            </li>
+            <li>
+              <Link href="/academy" className="hover:text-[#9fd9b6]">
+                {t.nav.academy}
+              </Link>
+            </li>
+            <li>
+              <Link href="/lucky-draw" className="hover:text-[#9fd9b6]">
+                Lucky Draw
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-[#9fd9b6]">
+            {t.nav.media} &amp; {t.footer.contactUs}
+          </h4>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#ebf7ee]">
+            <li>
+              <Link href="/media/announcements" className="hover:text-[#9fd9b6]">
+                {t.nav.newsAnnouncements}
+              </Link>
+            </li>
+            <li>
+              <Link href="/media/gallery?type=PHOTO" className="hover:text-[#9fd9b6]">
+                {t.nav.photoGallery}
+              </Link>
+            </li>
+            <li>
+              <Link href="/media/gallery?type=VIDEO" className="hover:text-[#9fd9b6]">
+                {t.nav.videoGallery}
+              </Link>
+            </li>
+            <li>
+              <Link href="/media/reports" className="hover:text-[#9fd9b6]">
+                {t.nav.impactReports}
+              </Link>
+            </li>
+            <li>
+              <Link href="/auth/member/login" className="hover:text-[#9fd9b6]">
+                Member Portal
+              </Link>
+            </li>
+            <li>
+              <Link href="/auth/volunteer/login" className="hover:text-[#9fd9b6]">
+                Volunteer Portal
+              </Link>
+            </li>
+            <li>
+              <Link href="/contact" className="hover:text-[#9fd9b6]">
+                {t.nav.contact}
+              </Link>
+            </li>
+          </ul>
+          <div className="mt-4 space-y-2 text-xs text-[#ebf7ee]">
             <a href="tel:+917676695686" className="flex items-center gap-2 hover:text-[#9fd9b6]">
-              <Phone className="h-4 w-4 shrink-0 text-[#9fd9b6]" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[#9fd9b6]" />
               +91 76766 95686
             </a>
             <a
               href="mailto:aykonfoundation.in@gmail.com"
               className="flex items-center gap-2 hover:text-[#9fd9b6]"
             >
-              <Mail className="h-4 w-4 shrink-0 text-[#9fd9b6]" />
+              <Mail className="h-3.5 w-3.5 shrink-0 text-[#9fd9b6]" />
               aykonfoundation.in@gmail.com
             </a>
             <a
@@ -168,9 +268,9 @@ export function Footer() {
               )}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[#7bb794] px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10"
+              className="mt-1 inline-flex items-center gap-2 rounded-full border border-[#7bb794] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10"
             >
-              <MessageCircle className="h-4 w-4 shrink-0" />
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
               {t.footer.chatWhatsapp}
             </a>
           </div>
