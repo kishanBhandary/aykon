@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { verifyDonationSchema } from "@/lib/validations/schemas";
 import { getFinancialYear, verifyRazorpayPaymentSignature } from "@/lib/razorpay";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { sendEmail } from "@/lib/email";
+import { escapeHtml, sendEmail } from "@/lib/email";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -45,6 +46,13 @@ export async function POST(request: NextRequest) {
 
     if (!donation || !donation.payment || donation.payment.razorpayOrderId !== parsed.data.razorpayOrderId) {
       return NextResponse.json({ error: "Donation record not found" }, { status: 404 });
+    }
+
+    if (donation.userId) {
+      const currentUser = await getCurrentUser(request);
+      if (!currentUser || (currentUser.id !== donation.userId && currentUser.role !== "ADMIN")) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+      }
     }
 
     if (donation.status === "VERIFIED" && donation.receipt) {
@@ -105,7 +113,7 @@ export async function POST(request: NextRequest) {
     await sendEmail({
       to: donation.donorEmail,
       subject: `AYKON Foundation Trust (R) — Donation Receipt ${result.receipt.receiptNumber}`,
-      html: `<p>Dear ${donation.donorName},</p><p>Thank you for your verified donation of <strong>INR ${(donation.amountInPaise / 100).toLocaleString("en-IN")}</strong> towards <strong>${donation.purpose}</strong>.</p><p>Receipt Number: <strong>${result.receipt.receiptNumber}</strong><br/>Transaction Ref: <strong>${donation.referenceCode}</strong></p>`,
+      html: `<p>Dear ${escapeHtml(donation.donorName)},</p><p>Thank you for your verified donation of <strong>INR ${(donation.amountInPaise / 100).toLocaleString("en-IN")}</strong> towards <strong>${escapeHtml(donation.purpose)}</strong>.</p><p>Receipt Number: <strong>${escapeHtml(result.receipt.receiptNumber)}</strong><br/>Transaction Ref: <strong>${escapeHtml(donation.referenceCode)}</strong></p>`,
     });
 
     return NextResponse.json({

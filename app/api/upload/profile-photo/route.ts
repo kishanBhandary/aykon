@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
-import { isCloudinaryConfigured, uploadImageToCloudinary } from "@/lib/cloudinary";
+import {
+  isCloudinaryConfigured,
+  uploadImageToCloudinary,
+  validateImageMagicBytes,
+} from "@/lib/cloudinary";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/jpg"]);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -38,6 +42,14 @@ export async function POST(request: NextRequest) {
 
     if (file.size > MAX_BYTES) {
       return NextResponse.json({ error: "Image must be smaller than 5 MB." }, { status: 400 });
+    }
+
+    const headerBuf = Buffer.from(await file.slice(0, 16).arrayBuffer());
+    if (!validateImageMagicBytes(headerBuf, file.type)) {
+      return NextResponse.json(
+        { error: "Invalid image file signature. Upload a genuine JPG, PNG, or WebP file." },
+        { status: 400 }
+      );
     }
 
     const avatarUrl = await uploadImageToCloudinary(file, "aykon/profiles");

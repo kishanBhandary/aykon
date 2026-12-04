@@ -39,12 +39,30 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await getCurrentUser(request);
+    const normalizedEmail = parsed.data.email.toLowerCase();
+
+    const existingReg = await prisma.eventRegistration.findUnique({
+      where: {
+        eventId_email: {
+          eventId: event.id,
+          email: normalizedEmail,
+        },
+      },
+      select: { id: true, userId: true },
+    });
+
+    if (existingReg?.userId && (!user || (user.id !== existingReg.userId && user.role !== "ADMIN"))) {
+      return NextResponse.json(
+        { error: "This email is already registered for this event." },
+        { status: 409 }
+      );
+    }
 
     const registration = await prisma.eventRegistration.upsert({
       where: {
         eventId_email: {
           eventId: event.id,
-          email: parsed.data.email.toLowerCase(),
+          email: normalizedEmail,
         },
       },
       update: {

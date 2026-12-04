@@ -2,6 +2,24 @@ import crypto from "crypto";
 import https from "https";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
+export function validateImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 12) return false;
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng =
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47;
+  const isWebp =
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP";
+
+  if (mimeType === "image/jpeg" || mimeType === "image/jpg") return isJpeg;
+  if (mimeType === "image/png") return isPng;
+  if (mimeType === "image/webp") return isWebp;
+  return false;
+}
+
 export function isCloudinaryConfigured(): boolean {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;

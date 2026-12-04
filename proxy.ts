@@ -46,6 +46,24 @@ export async function proxy(request: NextRequest) {
   });
 
   const pathname = request.nextUrl.pathname;
+  const method = request.method.toUpperCase();
+
+  // CSRF origin check on state-changing API requests (excluding server-to-server Razorpay webhook)
+  if (
+    pathname.startsWith("/api/") &&
+    pathname !== "/api/webhooks/razorpay" &&
+    ["POST", "PUT", "PATCH", "DELETE"].includes(method)
+  ) {
+    const originHeader = request.headers.get("origin");
+    if (originHeader) {
+      const allowedOrigin = request.nextUrl.origin;
+      const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+      if (originHeader !== allowedOrigin && originHeader !== configuredOrigin) {
+        return NextResponse.json({ error: "Cross-origin request blocked" }, { status: 403 });
+      }
+    }
+  }
+
   const loginRedirect = isProtectedPagePath(pathname);
   const protectedApi = isProtectedApiPath(pathname);
 

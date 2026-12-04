@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
 
-    const [enrollment, materialsCount] = await Promise.all([
+    const [enrollment, material, materialsCount] = await Promise.all([
       prisma.enrollment.findUnique({
         where: {
           courseId_userId: {
@@ -31,6 +31,13 @@ export async function POST(request: NextRequest) {
           },
         },
       }),
+      prisma.courseMaterial.findFirst({
+        where: {
+          id: parsed.data.materialId,
+          courseId: parsed.data.courseId,
+        },
+        select: { id: true },
+      }),
       prisma.courseMaterial.count({
         where: { courseId: parsed.data.courseId },
       }),
@@ -38,6 +45,9 @@ export async function POST(request: NextRequest) {
 
     if (!enrollment) {
       return NextResponse.json({ error: "Not enrolled in this course" }, { status: 404 });
+    }
+    if (!material) {
+      return NextResponse.json({ error: "Lesson does not belong to this course" }, { status: 404 });
     }
 
     const completedSet = new Set(enrollment.completedMaterials);

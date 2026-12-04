@@ -48,6 +48,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (eventType === "payment.captured" && payment.donation.status !== "VERIFIED") {
+      if (
+        Number(paymentEntity.amount) !== payment.donation.amountInPaise ||
+        String(paymentEntity.currency || "").toUpperCase() !== payment.donation.currency.toUpperCase()
+      ) {
+        return NextResponse.json(
+          { error: "Webhook amount or currency mismatch" },
+          { status: 400 }
+        );
+      }
+
       const now = new Date();
       const receiptNumber = `AYK-RCPT-${now.getFullYear()}-${payment.donation.referenceCode.slice(-6)}`;
 
