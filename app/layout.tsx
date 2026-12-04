@@ -16,6 +16,11 @@ export const metadata: Metadata = {
   title: "AYKON Foundation Trust (R) | One Earth • One Family • One Future",
   description:
     "Official digital platform of AYKON Foundation Trust (R) — Environmental stewardship, tree plantation, community welfare, and AYKON Academy.",
+  icons: {
+    icon: "/logo.png",
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
