@@ -84,7 +84,7 @@ export default function VolunteerDashboardPage() {
       return;
     }
     if (res.status === 403) {
-      router.push("/member");
+      router.push("/unauthorized");
       return;
     }
     if (res.ok) {

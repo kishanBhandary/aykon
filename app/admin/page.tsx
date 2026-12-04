@@ -343,8 +343,12 @@ export default function AdminDashboardPage() {
   async function loadOverview() {
     setLoading(true);
     const res = await fetch("/api/admin/overview");
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401) {
       router.push("/admin/login");
+      return;
+    }
+    if (res.status === 403) {
+      router.push("/unauthorized");
       return;
     }
     if (res.ok) {

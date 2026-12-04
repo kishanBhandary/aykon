@@ -200,7 +200,7 @@ export default function MemberDashboardPage() {
       return;
     }
     if (res.status === 403) {
-      router.push("/volunteer/dashboard");
+      router.push("/unauthorized");
       return;
     }
     if (res.ok) {

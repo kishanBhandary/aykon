@@ -25,6 +25,15 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Invalid user update payload" }, { status: 400 });
     }
 
+    if (parsed.data.userId === admin.id) {
+      if (parsed.data.isActive === false || (parsed.data.role && parsed.data.role !== "ADMIN")) {
+        return NextResponse.json(
+          { error: "You cannot deactivate or demote your own admin account." },
+          { status: 400 }
+        );
+      }
+    }
+
     const updated = await prisma.user.update({
       where: { id: parsed.data.userId },
       data: {
