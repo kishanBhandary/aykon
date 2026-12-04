@@ -13,8 +13,10 @@ import {
   HeartHandshake,
   Image as ImageIcon,
   LogOut,
+  Mail,
   Megaphone,
   Menu,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Ticket,
@@ -215,6 +217,16 @@ type AdminOverview = {
     donationsCount: number;
     donations: AdminOverview["donations"];
   }>;
+  contactMessages?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    subject: string;
+    message: string;
+    isResolved: boolean;
+    createdAt: string;
+  }>;
 };
 
 type AdminTab =
@@ -231,16 +243,22 @@ type AdminTab =
   | "media"
   | "academy"
   | "announcements"
+  | "messages"
   | "audit";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<AdminTab>("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
+  const [memberPaymentFilter, setMemberPaymentFilter] = useState("ALL");
+  const [memberStatusFilter, setMemberStatusFilter] = useState("ALL");
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [memberSubTab, setMemberSubTab] = useState<"members" | "failed">("members");
   const [donorSearch, setDonorSearch] = useState("");
   const [selectedDonorId, setSelectedDonorId] = useState<string | null>(null);
 
@@ -333,6 +351,10 @@ export default function AdminDashboardPage() {
   const [donPaymentFilter, setDonPaymentFilter] = useState("ALL");
   const [donStatusFilter, setDonStatusFilter] = useState("ALL");
 
+  const [womenSearch, setWomenSearch] = useState("");
+  const [womenStatusFilter, setWomenStatusFilter] = useState("ALL");
+  const [contactSearch, setContactSearch] = useState("");
+  const [contactFilter, setContactFilter] = useState<"ALL" | "PENDING" | "RESOLVED">("ALL");
   const [womenChatCase, setWomenChatCase] = useState<
     AdminOverview["womenCases"][number] | null
   >(null);
@@ -356,11 +378,14 @@ export default function AdminDashboardPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
 
-  async function loadOverview() {
-    setLoading(true);
+  async function loadOverview(silent = false) {
+    if (!silent) {
+      setLoading(true);
+    }
     const res = await fetch("/api/admin/overview");
     if (res.status === 401) {
-      router.push("/admin/login");
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      router.push("/admin/login?reason=session_expired");
       return;
     }
     if (res.status === 403) {
@@ -370,22 +395,83 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       setData(await res.json());
     }
-    setLoading(false);
+    if (!silent) {
+      setLoading(false);
+    }
+  }
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await loadOverview(true);
+      setMsg("Dashboard refreshed.");
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   useEffect(() => {
     loadOverview();
   }, []);
 
+  // Auto-logout admin after 30 minutes of inactivity or session expiry
+  useEffect(() => {
+    const ADMIN_IDLE_MS = 30 * 60 * 1000;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const triggerSessionTimeout = async () => {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      if (isSupabaseConfigured()) {
+        const supabase = createClient();
+        await supabase.auth.signOut().catch(() => {});
+      }
+      router.push("/admin/login?reason=session_expired");
+    };
+
+    const resetTimer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(triggerSessionTimeout, ADMIN_IDLE_MS);
+    };
+
+    const events = ["mousedown", "keydown", "scroll", "touchstart"] as const;
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [router]);
+
   async function updateUser(userId: string, patch: { role?: string; isActive?: boolean }) {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            users: prev.users.map((u) =>
+              u.id === userId
+                ? {
+                    ...u,
+                    isActive: patch.isActive ?? u.isActive,
+                    role:
+                      (patch.role as "ADMIN" | "MEMBER" | "VOLUNTEER" | undefined) ?? u.role,
+                  }
+                : u
+            ),
+          }
+        : prev
+    );
+    setMsg("User updated.");
     const res = await fetch("/api/admin/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, ...patch }),
     });
     if (res.ok) {
-      setMsg("User updated.");
-      await loadOverview();
+      void loadOverview(true);
+    } else {
+      setMsg("Failed to update user.");
+      void loadOverview(true);
     }
   }
 
@@ -395,14 +481,78 @@ export default function AdminDashboardPage() {
     status: "APPROVED" | "REJECTED" | "INFO_REQUESTED",
     extra?: { issueCertificate?: boolean; addHours?: number; remarks?: string }
   ) {
+    // Optimistic UI update so Approve / Request Info / Reject respond instantaneously
+    setData((prev) => {
+      if (!prev) return prev;
+      if (kind === "MEMBERSHIP") {
+        const targetMembership = prev.memberships.find((m) => m.id === id);
+        const refMatch = targetMembership?.notes?.match(/Ref:\s*(AYK-MEMPAY-[A-Z0-9-]+)/);
+        const nextNotes = (notes?: string | null) =>
+          status === "APPROVED" && notes
+            ? notes.replace(/Pay Later \(Cash\)/gi, "Cash in Hand")
+            : notes;
+
+        return {
+          ...prev,
+          memberships: prev.memberships.map((m) =>
+            m.id === id ? { ...m, status, notes: nextNotes(m.notes) } : m
+          ),
+          members: prev.members.map((mem) => {
+            const hasTarget = mem.memberships.some((m) => m.id === id);
+            if (!hasTarget) return mem;
+            const updatedPlans = mem.memberships.map((m) =>
+              m.id === id ? { ...m, status, notes: nextNotes(m.notes) } : m
+            );
+            const hasOtherApproved = updatedPlans.some((m) => m.status === "APPROVED");
+            return {
+              ...mem,
+              status:
+                status === "APPROVED"
+                  ? "APPROVED"
+                  : status === "REJECTED" && hasOtherApproved
+                  ? mem.status
+                  : status,
+              memberships: updatedPlans,
+            };
+          }),
+          donations: refMatch?.[1]
+            ? prev.donations.map((d) =>
+                d.referenceCode === refMatch[1]
+                  ? {
+                      ...d,
+                      status:
+                        status === "APPROVED"
+                          ? "VERIFIED"
+                          : status === "REJECTED"
+                          ? "FAILED"
+                          : d.status,
+                      paymentType:
+                        status === "APPROVED" && d.paymentType.toLowerCase().includes("cash")
+                          ? "Cash in Hand"
+                          : d.paymentType,
+                    }
+                  : d
+              )
+            : prev.donations,
+        };
+      }
+      return {
+        ...prev,
+        volunteers: prev.volunteers.map((v) => (v.id === id ? { ...v, status } : v)),
+      };
+    });
+    setMsg(`${kind} updated to ${status}.`);
+
     const res = await fetch("/api/admin/applications", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, id, status, ...extra }),
     });
     if (res.ok) {
-      setMsg(`${kind} updated to ${status}.`);
-      await loadOverview();
+      void loadOverview(true);
+    } else {
+      setMsg(`Failed to update ${kind.toLowerCase()} status.`);
+      void loadOverview(true);
     }
   }
 
@@ -458,7 +608,7 @@ export default function AdminDashboardPage() {
       setProjSlug("");
       setProjDesc("");
       setProjCoverImageUrl("");
-      await loadOverview();
+      void loadOverview(true);
     }
   }
 
@@ -489,7 +639,7 @@ export default function AdminDashboardPage() {
       setEvCapacity("");
       setEvImageUrl("");
       setEvDesc("");
-      await loadOverview();
+      void loadOverview(true);
     } else {
       setMsg(json.error || "Failed to create event");
     }
@@ -518,7 +668,7 @@ export default function AdminDashboardPage() {
       setCampDate("");
       setCampBannerUrl("");
       setCampDesc("");
-      await loadOverview();
+      void loadOverview(true);
     } else {
       setMsg(json.error || "Failed to publish campaign");
     }
@@ -532,7 +682,7 @@ export default function AdminDashboardPage() {
     });
     if (res.ok) {
       setMsg("Attendance updated.");
-      await loadOverview();
+      void loadOverview(true);
     }
   }
 
@@ -559,7 +709,7 @@ export default function AdminDashboardPage() {
       setGalTitle("");
       setGalUrl("");
       setGalCaption("");
-      await loadOverview();
+      void loadOverview(true);
     }
   }
 
@@ -582,7 +732,7 @@ export default function AdminDashboardPage() {
       setCourseTitle("");
       setCourseSlug("");
       setCourseDesc("");
-      await loadOverview();
+      void loadOverview(true);
     }
   }
 
@@ -602,7 +752,7 @@ export default function AdminDashboardPage() {
       setMsg("Announcement published & notifications sent.");
       setAnnTitle("");
       setAnnBody("");
-      await loadOverview();
+      void loadOverview(true);
     }
   }
 
@@ -611,14 +761,30 @@ export default function AdminDashboardPage() {
     status: "UNDER_REVIEW" | "IN_PROGRESS" | "RESOLVED" | "CLOSED",
     adminNotes?: string
   ) {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            womenCases: prev.womenCases.map((wc) =>
+              wc.id === id
+                ? { ...wc, status, adminNotes: adminNotes ?? wc.adminNotes }
+                : wc
+            ),
+          }
+        : prev
+    );
+    setMsg(`Safety case updated to ${status}.`);
+
     const res = await fetch("/api/admin/women-safety", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status, adminNotes }),
     });
     if (res.ok) {
-      setMsg(`Safety case updated to ${status}.`);
-      await loadOverview();
+      void loadOverview(true);
+    } else {
+      setMsg("Failed to update safety case.");
+      void loadOverview(true);
     }
   }
 
@@ -641,7 +807,7 @@ export default function AdminDashboardPage() {
       setMsg("Lucky Draw campaign created.");
       setDrawTitle("");
       setDrawDesc("");
-      await loadOverview();
+      void loadOverview(true);
     } else {
       setMsg(json.error || "Failed to create Lucky Draw");
     }
@@ -661,13 +827,24 @@ export default function AdminDashboardPage() {
     const json = await res.json();
     if (res.ok) {
       setMsg("Lucky Draw updated.");
-      await loadOverview();
+      void loadOverview(true);
     } else {
       setMsg(json.error || "Action failed");
     }
   }
 
   async function verifyDonationAndIssueTicket(donationId: string) {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            donations: prev.donations.map((d) =>
+              d.id === donationId ? { ...d, status: "VERIFIED" } : d
+            ),
+          }
+        : prev
+    );
+    setMsg("Verifying donation...");
     const res = await fetch("/api/admin/donations", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -676,9 +853,10 @@ export default function AdminDashboardPage() {
     const json = await res.json();
     if (res.ok) {
       setMsg(`Donation verified (${json.receiptNumber}).`);
-      await loadOverview();
+      void loadOverview(true);
     } else {
       setMsg(json.error || "Failed to verify donation");
+      void loadOverview(true);
     }
   }
 
@@ -720,7 +898,7 @@ export default function AdminDashboardPage() {
         setMAddress("");
         setMOccupation("");
         setMTransactionId("");
-        await loadOverview();
+        void loadOverview(true);
       } else {
         setMsg(json.error || "Failed to add member");
       }
@@ -756,7 +934,7 @@ export default function AdminDashboardPage() {
         setDDonorEmail("");
         setDDonorPhone("");
         setDTransactionId("");
-        await loadOverview();
+        void loadOverview(true);
       } else {
         setMsg(json.error || "Failed to record donation");
       }
@@ -774,31 +952,82 @@ export default function AdminDashboardPage() {
       | "DONATION"
       | "DONOR"
       | "MEMBER"
+      | "MEMBERSHIP"
       | "VOLUNTEER"
       | "WOMEN_CASE"
       | "COURSE"
-      | "ANNOUNCEMENT",
+      | "ANNOUNCEMENT"
+      | "CONTACT_MESSAGE",
     id: string,
     label: string
   ) {
     if (!window.confirm(`Delete "${label}"? This action cannot be undone.`)) {
       return;
     }
-    setMsg(null);
+
+    // Optimistically remove from UI immediately for instant feedback
+    if (type === "DONOR" && selectedDonorId === id) {
+      setSelectedDonorId(null);
+    }
+    if (type === "MEMBER" && selectedMemberId === id) {
+      setSelectedMemberId(null);
+    }
+    setData((prev) => {
+      if (!prev) return prev;
+      switch (type) {
+        case "PHOTO":
+          return { ...prev, gallery: prev.gallery.filter((g) => g.id !== id) };
+        case "EVENT":
+          return { ...prev, events: prev.events.filter((e) => e.id !== id) };
+        case "CAMPAIGN":
+          return { ...prev, campaigns: (prev.campaigns ?? []).filter((c) => c.id !== id) };
+        case "PROJECT":
+          return { ...prev, projects: prev.projects.filter((p) => p.id !== id) };
+        case "DONATION":
+          return { ...prev, donations: prev.donations.filter((d) => d.id !== id) };
+        case "DONOR":
+          return { ...prev, donorMembers: prev.donorMembers.filter((d) => d.id !== id) };
+        case "MEMBER":
+          return { ...prev, members: prev.members.filter((m) => m.id !== id) };
+        case "MEMBERSHIP":
+          return {
+            ...prev,
+            memberships: prev.memberships.filter((m) => m.id !== id),
+            members: prev.members.map((mem) => ({
+              ...mem,
+              memberships: mem.memberships.filter((m) => m.id !== id),
+            })),
+          };
+        case "VOLUNTEER":
+          return { ...prev, volunteers: prev.volunteers.filter((v) => v.id !== id) };
+        case "WOMEN_CASE":
+          return { ...prev, womenCases: prev.womenCases.filter((w) => w.id !== id) };
+        case "COURSE":
+          return { ...prev, courses: prev.courses.filter((c) => c.id !== id) };
+        case "ANNOUNCEMENT":
+          return { ...prev, announcements: prev.announcements.filter((a) => a.id !== id) };
+        case "CONTACT_MESSAGE":
+          return {
+            ...prev,
+            contactMessages: (prev.contactMessages ?? []).filter((m) => m.id !== id),
+          };
+        default:
+          return prev;
+      }
+    });
+    setMsg(`Deleted "${label}".`);
+
     const res = await fetch("/api/admin/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type, id }),
     });
-    const json = await res.json();
     if (res.ok) {
-      setMsg(`Deleted "${label}".`);
-      if (type === "DONOR" && selectedDonorId === id) {
-        setSelectedDonorId(null);
-      }
-      await loadOverview();
+      void loadOverview(true);
     } else {
+      const json = await res.json().catch(() => ({}));
       setMsg(json.error || `Failed to delete ${label}`);
+      void loadOverview(true);
     }
   }
 
@@ -825,7 +1054,7 @@ export default function AdminDashboardPage() {
         setNewAdminEmail("");
         setNewAdminPhone("");
         setNewAdminPassword("");
-        await loadOverview();
+        void loadOverview(true);
       } else {
         setMsg(json.error || "Failed to create admin");
       }
@@ -864,17 +1093,42 @@ export default function AdminDashboardPage() {
   }
 
   async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     if (isSupabaseConfigured()) {
       const supabase = createClient();
-      await supabase.auth.signOut();
+      await supabase.auth.signOut().catch(() => {});
     }
     router.push("/admin/login");
+  }
+
+  async function toggleContactResolved(id: string, isResolved: boolean) {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            contactMessages: (prev.contactMessages ?? []).map((m) =>
+              m.id === id ? { ...m, isResolved } : m
+            ),
+          }
+        : prev
+    );
+    setMsg(isResolved ? "Message marked as resolved." : "Message reopened.");
+    const res = await fetch("/api/admin/contact", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, isResolved }),
+    });
+    if (res.ok) {
+      void loadOverview(true);
+    } else {
+      setMsg("Failed to update contact message.");
+      void loadOverview(true);
+    }
   }
 
   const primaryTabs: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }> =
     [
       { id: "overview", label: "Overview", icon: Activity },
-      { id: "users", label: "All Users", icon: Users },
       { id: "memberships", label: "Memberships", icon: ShieldCheck },
       { id: "donors", label: "Donor Members", icon: UserCheck },
       { id: "volunteers", label: "Volunteers", icon: Award },
@@ -885,6 +1139,8 @@ export default function AdminDashboardPage() {
       { id: "media", label: "Media", icon: ImageIcon },
       { id: "academy", label: "AYKON Academy", icon: BookOpen },
       { id: "announcements", label: "Announcements", icon: Megaphone },
+      { id: "messages", label: "Contact Messages", icon: Mail },
+      { id: "users", label: "All Users", icon: Users },
     ];
 
   const activeLabel =
@@ -1039,20 +1295,30 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="text-xs font-bold text-[#1b4332]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#dcece3] bg-[#f7fcf8] px-3 py-1.5 text-xs font-bold text-[#1b4332]"
           >
-            Sign Out
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
           </button>
         </header>
 
         <main className="mx-auto w-full max-w-[1200px] flex-1 p-4 sm:p-8">
-          <div className="mb-6 hidden items-center justify-between lg:flex">
+          <div className="mb-6 flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#40916c]">
                 AYKON FOUNDATION TRUST (R)
               </p>
               <h1 className="text-2xl font-extrabold text-[#133124]">{activeLabel}</h1>
             </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-full border border-[#dcece3] bg-white px-4 py-2 text-xs font-bold text-[#1b4332] shadow-sm hover:bg-[#e9f5ec] disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
           </div>
 
           {msg && (
@@ -1702,8 +1968,238 @@ export default function AdminDashboardPage() {
             })()}
 
             {tab === "memberships" && (() => {
+              const inferPaymentType = (notes?: string | null) => {
+                const lower = (notes ?? "").toLowerCase();
+                if (lower.includes("pay later") || lower.includes("cash in hand (pending)")) {
+                  return "Cash in Hand (Pending)";
+                }
+                if (lower.includes("cash")) return "Cash in Hand";
+                if (lower.includes("upi")) return "UPI";
+                if (lower.includes("bank")) return "Bank Transfer";
+                return "Online";
+              };
+
+              const donationByRef = new Map(
+                (data.donations ?? []).map((d) => [d.referenceCode, d])
+              );
+              const isFailedMembership = (m: { status: string; notes?: string | null }) => {
+                if (m.status === "REJECTED") return true;
+                const refMatch = m.notes?.match(/Ref:\s*(AYK-MEMPAY-[A-Z0-9-]+)/);
+                if (refMatch?.[1]) {
+                  const linked = donationByRef.get(refMatch[1]);
+                  if (linked?.status === "FAILED") return true;
+                }
+                return false;
+              };
+
+              const allMembers = data.members ?? [];
+              const activeMembers = allMembers.filter((mem) => {
+                const hasNonFailedPlan = mem.memberships.some((m) => !isFailedMembership(m));
+                return (
+                  mem.status !== "REJECTED" &&
+                  (mem.memberships.length === 0 || hasNonFailedPlan)
+                );
+              });
+              const failedApplications = (data.memberships ?? []).filter(isFailedMembership);
+              const pendingApplications = (data.memberships ?? []).filter(
+                (m) => m.status !== "APPROVED" && !isFailedMembership(m)
+              );
+
+              const activeMember = selectedMemberId
+                ? allMembers.find((m) => m.id === selectedMemberId) ?? null
+                : null;
+
+              if (activeMember) {
+                const validPlans = activeMember.memberships.filter(
+                  (m) => !isFailedMembership(m)
+                );
+                const primaryPlan =
+                  validPlans.find((m) => m.status === "APPROVED") ?? validPlans[0] ?? null;
+
+                return (
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMemberId(null)}
+                        className="rounded-full border border-[#1b4332] px-4 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                      >
+                        ← Back to All Members
+                      </button>
+                      <span className="rounded-full bg-[#e9f5ec] px-3 py-1 text-xs font-bold text-[#1b4332]">
+                        {activeMember.memberCode}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#dcece3] bg-white p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-[#133124]">
+                            {activeMember.user.fullName}
+                          </h2>
+                          <p className="mt-1 text-xs text-[#2d6a4f]">
+                            {activeMember.user.email}
+                            {activeMember.user.phone ? ` • ${activeMember.user.phone}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-xs">
+                          <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
+                            {primaryPlan ? `${primaryPlan.tier}` : "No Active Plan"}
+                          </span>
+                          <span
+                            className={`rounded-full px-3 py-1 font-bold ${
+                              activeMember.status === "APPROVED"
+                                ? "bg-[#e9f5ec] text-[#1b4332]"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {activeMember.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 grid gap-4 border-t border-[#eef6f0] pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">Member Code</p>
+                          <p className="mt-0.5 font-mono font-bold text-[#133124]">
+                            {activeMember.memberCode}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">City / State / Pincode</p>
+                          <p className="mt-0.5 font-bold text-[#133124]">
+                            {[activeMember.city, activeMember.state].filter(Boolean).join(", ") || "—"}
+                            {activeMember.pincode ? ` - ${activeMember.pincode}` : ""}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">Address</p>
+                          <p className="mt-0.5 font-bold text-[#133124]">
+                            {activeMember.address || "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">Active Card / Joined</p>
+                          <p className="mt-0.5 font-bold text-[#133124]">
+                            {primaryPlan?.cardNumber ?? "Pending"} •{" "}
+                            {new Date(activeMember.joinedAt ?? activeMember.createdAt).toLocaleDateString("en-IN")}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#dcece3] bg-white p-6">
+                      <h3 className="text-sm font-extrabold text-[#133124]">
+                        Membership Plans for {activeMember.user.fullName} ({validPlans.length})
+                      </h3>
+                      {validPlans.length === 0 ? (
+                        <p className="mt-3 text-xs text-[#2d6a4f]">
+                          No active or pending membership plans in this profile.
+                        </p>
+                      ) : (
+                        <div className="mt-4 overflow-x-auto">
+                          <table className="w-full min-w-[700px] text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                                <th className="py-2.5 pr-3 font-bold">Tier</th>
+                                <th className="py-2.5 pr-3 font-bold">Card No.</th>
+                                <th className="py-2.5 pr-3 font-bold">Payment Type</th>
+                                <th className="py-2.5 pr-3 font-bold">Notes / Payment</th>
+                                <th className="py-2.5 pr-3 font-bold">Status</th>
+                                <th className="py-2.5 font-bold">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#eef6f0]">
+                              {validPlans.map((m) => {
+                                const pType = inferPaymentType(m.notes);
+                                return (
+                                <tr key={m.id} className="hover:bg-[#f7fcf8]">
+                                  <td className="py-3 pr-3 font-bold text-[#133124]">{m.tier}</td>
+                                  <td className="py-3 pr-3 font-mono text-[#2d6a4f]">
+                                    {m.cardNumber || "—"}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                        pType === "Cash in Hand (Pending)" && m.status === "PENDING"
+                                          ? "bg-amber-100 text-amber-800"
+                                          : "bg-[#e9f5ec] text-[#1b4332]"
+                                      }`}
+                                    >
+                                      {pType}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 pr-3 text-[#1b4332]">
+                                    {m.notes || "—"}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                        m.status === "APPROVED"
+                                          ? "bg-[#e9f5ec] text-[#1b4332]"
+                                          : "bg-amber-100 text-amber-800"
+                                      }`}
+                                    >
+                                      {m.status}
+                                    </span>
+                                  </td>
+                                  <td className="py-3">
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {m.status !== "APPROVED" && (
+                                        <button
+                                          type="button"
+                                          onClick={() => decideApplication("MEMBERSHIP", m.id, "APPROVED")}
+                                          className="rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white"
+                                        >
+                                          Approve
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => decideApplication("MEMBERSHIP", m.id, "REJECTED")}
+                                        className="rounded-full border border-red-300 px-3 py-1 text-[11px] font-bold text-red-700"
+                                      >
+                                        Reject
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          deleteRecord(
+                                            "MEMBERSHIP",
+                                            m.id,
+                                            `${activeMember.user.fullName} (${m.tier})`
+                                          )
+                                        }
+                                        className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
               const q = memberSearch.trim().toLowerCase();
-              const filteredMembers = (data.members ?? []).filter((mem) => {
+              const filteredMembers = activeMembers.filter((mem) => {
+                const validPlans = mem.memberships.filter((m) => !isFailedMembership(m));
+                const latestPlan =
+                  validPlans.find((m) => m.status === "APPROVED") ?? validPlans[0];
+                const memPaymentType = latestPlan ? inferPaymentType(latestPlan.notes) : "Online";
+                if (memberPaymentFilter !== "ALL" && memPaymentType !== memberPaymentFilter) {
+                  return false;
+                }
+                if (memberStatusFilter !== "ALL" && mem.status !== memberStatusFilter) {
+                  return false;
+                }
                 if (!q) return true;
                 return (
                   mem.user.fullName.toLowerCase().includes(q) ||
@@ -1716,23 +2212,50 @@ export default function AdminDashboardPage() {
 
               return (
                 <div className="space-y-6">
-                  <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-base font-extrabold text-[#133124]">
-                          AYKON Members ({filteredMembers.length})
-                        </h2>
-                        <p className="text-xs text-[#2d6a4f]">
-                          Registered members and their membership plan &amp; card details.
-                        </p>
-                      </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMemberSubTab("members")}
+                      className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                        memberSubTab === "members"
+                          ? "bg-[#1b4332] text-white"
+                          : "border border-[#dcece3] bg-white text-[#1b4332] hover:bg-[#f7fcf8]"
+                      }`}
+                    >
+                      AYKON Members ({activeMembers.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMemberSubTab("failed")}
+                      className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                        memberSubTab === "failed"
+                          ? "bg-red-700 text-white"
+                          : "border border-red-200 bg-white text-red-700 hover:bg-red-50"
+                      }`}
+                    >
+                      Failed / Rejected ({failedApplications.length})
+                    </button>
+                  </div>
+
+                  {memberSubTab === "members" ? (
+                    <>
+                      <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <h2 className="text-base font-extrabold text-[#133124]">
+                              AYKON Members ({filteredMembers.length})
+                            </h2>
+                            <p className="text-xs text-[#2d6a4f]">
+                              Click View in front of any member to open their profile and membership history. Rejected payments are excluded.
+                            </p>
+                          </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <input
                           type="text"
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
                           placeholder="Search name, code, email, phone, city..."
-                          className="w-full rounded-xl border border-[#c6e5d3] px-3 py-2 text-xs sm:w-64"
+                          className="w-full rounded-xl border border-[#c6e5d3] px-3 py-2 text-xs sm:w-56"
                         />
                         <button
                           type="button"
@@ -1741,6 +2264,28 @@ export default function AdminDashboardPage() {
                         >
                           Search
                         </button>
+                        <select
+                          value={memberPaymentFilter}
+                          onChange={(e) => setMemberPaymentFilter(e.target.value)}
+                          className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs font-semibold"
+                        >
+                          <option value="ALL">All Payment Types</option>
+                          <option value="Cash in Hand (Pending)">Cash in Hand (Pending)</option>
+                          <option value="Cash in Hand">Cash in Hand</option>
+                          <option value="Online">Online</option>
+                          <option value="UPI">UPI</option>
+                          <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                        <select
+                          value={memberStatusFilter}
+                          onChange={(e) => setMemberStatusFilter(e.target.value)}
+                          className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs font-semibold"
+                        >
+                          <option value="ALL">All Statuses</option>
+                          <option value="APPROVED">Approved</option>
+                          <option value="PENDING">Pending</option>
+                          <option value="INFO_REQUESTED">Info Requested</option>
+                        </select>
                         <button
                           type="button"
                           onClick={() => setShowAddMember(true)}
@@ -1931,21 +2476,46 @@ export default function AdminDashboardPage() {
                         <table className="w-full min-w-[760px] text-left text-xs">
                           <thead>
                             <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                              <th className="py-2.5 pr-3 font-bold">Action</th>
                               <th className="py-2.5 pr-3 font-bold">Member Code</th>
                               <th className="py-2.5 pr-3 font-bold">Name</th>
                               <th className="py-2.5 pr-3 font-bold">Contact</th>
                               <th className="py-2.5 pr-3 font-bold">Location</th>
                               <th className="py-2.5 pr-3 font-bold">Plan / Card</th>
+                              <th className="py-2.5 pr-3 font-bold">Payment Type</th>
                               <th className="py-2.5 pr-3 font-bold">Status</th>
-                              <th className="py-2.5 pr-3 font-bold">Joined</th>
-                              <th className="py-2.5 font-bold">Action</th>
+                              <th className="py-2.5 font-bold">Joined</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#eef6f0]">
                             {filteredMembers.map((mem) => {
-                              const latestPlan = mem.memberships?.[0];
+                              const validPlans = mem.memberships.filter(
+                                (m) => !isFailedMembership(m)
+                              );
+                              const latestPlan =
+                                validPlans.find((m) => m.status === "APPROVED") ?? validPlans[0];
                               return (
                                 <tr key={mem.id} className="hover:bg-[#f7fcf8]">
+                                  <td className="py-3 pr-3">
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedMemberId(mem.id)}
+                                        className="rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#133124]"
+                                      >
+                                        View
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          deleteRecord("MEMBER", mem.id, mem.user.fullName)
+                                        }
+                                        className="rounded-full border border-red-200 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </td>
                                   <td className="py-3 pr-3 font-mono font-bold text-[#133124]">
                                     {mem.memberCode}
                                   </td>
@@ -1983,15 +2553,26 @@ export default function AdminDashboardPage() {
                                             {latestPlan.cardNumber}
                                           </p>
                                         )}
-                                        {latestPlan.status === "PENDING" &&
-                                          latestPlan.notes?.toLowerCase().includes("cash") && (
-                                            <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                              Payment Pending (Cash)
-                                            </p>
-                                          )}
                                       </div>
                                     ) : (
                                       <span className="text-[#2d6a4f]">Plan Pending</span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    {latestPlan ? (
+                                      <span
+                                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                          inferPaymentType(latestPlan.notes) ===
+                                            "Cash in Hand (Pending)" &&
+                                          latestPlan.status === "PENDING"
+                                            ? "bg-amber-100 text-amber-800"
+                                            : "bg-[#e9f5ec] text-[#1b4332]"
+                                        }`}
+                                      >
+                                        {inferPaymentType(latestPlan.notes)}
+                                      </span>
+                                    ) : (
+                                      <span className="text-[#2d6a4f]">—</span>
                                     )}
                                   </td>
                                   <td className="py-3 pr-3">
@@ -2005,19 +2586,8 @@ export default function AdminDashboardPage() {
                                       {mem.status}
                                     </span>
                                   </td>
-                                  <td className="py-3 pr-3 text-[#2d6a4f]">
+                                  <td className="py-3 text-[#2d6a4f]">
                                     {new Date(mem.joinedAt ?? mem.createdAt).toLocaleDateString()}
-                                  </td>
-                                  <td className="py-3">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        deleteRecord("MEMBER", mem.id, mem.user.fullName)
-                                      }
-                                      className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
-                                    >
-                                      Delete
-                                    </button>
                                   </td>
                                 </tr>
                               );
@@ -2028,17 +2598,17 @@ export default function AdminDashboardPage() {
                     )}
                   </div>
 
-                  {/* Section 3: Membership Plan Applications */}
+                  {/* Section 3: Pending & Info-Requested Membership Plan Applications (Approved members are already in AYKON Members above) */}
                   <div className="space-y-3">
                     <h3 className="text-sm font-extrabold text-[#133124]">
-                      Membership Plan Applications ({data.memberships.length})
+                      Pending Membership Applications ({pendingApplications.length})
                     </h3>
-                    {data.memberships.length === 0 ? (
+                    {pendingApplications.length === 0 ? (
                       <div className="rounded-2xl border border-[#dcece3] bg-white p-5 text-xs text-[#2d6a4f]">
-                        No formal membership plan applications yet.
+                        No pending membership plan applications.
                       </div>
                     ) : (
-                      data.memberships.map((m) => (
+                      pendingApplications.map((m) => (
                         <div
                           key={m.id}
                           className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#dcece3] bg-white p-5 text-xs"
@@ -2088,11 +2658,88 @@ export default function AdminDashboardPage() {
                             >
                               Reject
                             </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                deleteRecord(
+                                  "MEMBERSHIP",
+                                  m.id,
+                                  `${m.member.user.fullName} (${m.tier})`
+                                )
+                              }
+                              className="rounded-full border border-red-200 px-4 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                            >
+                              Delete
+                            </button>
                           </div>
                         </div>
                       ))
                     )}
                   </div>
+                    </>
+                  ) : (
+                    <div className="rounded-2xl border border-red-200 bg-white p-5">
+                      <h2 className="text-base font-extrabold text-red-800">
+                        Failed / Rejected Membership Payments ({failedApplications.length})
+                      </h2>
+                      <p className="mt-1 text-xs text-red-700">
+                        Rejected or failed membership payments are isolated here and excluded from AYKON Members &amp; Member Profiles.
+                      </p>
+                      {failedApplications.length === 0 ? (
+                        <p className="mt-4 text-xs text-[#2d6a4f]">
+                          No failed or rejected membership payments.
+                        </p>
+                      ) : (
+                        <div className="mt-4 space-y-3">
+                          {failedApplications.map((m) => (
+                            <div
+                              key={m.id}
+                              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-100 bg-red-50/40 p-4 text-xs"
+                            >
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-sm font-bold text-[#133124]">
+                                    {m.member.user.fullName} ({m.member.memberCode})
+                                  </p>
+                                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
+                                    FAILED / REJECTED
+                                  </span>
+                                </div>
+                                <p className="text-[#1b4332]">
+                                  {m.member.user.email} • Tier: {m.tier}
+                                </p>
+                                {m.notes && (
+                                  <p className="mt-0.5 text-[11px] text-[#2d6a4f]">{m.notes}</p>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => decideApplication("MEMBERSHIP", m.id, "APPROVED")}
+                                  className="rounded-full bg-[#1b4332] px-4 py-1.5 font-bold text-white"
+                                >
+                                  Re-Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    deleteRecord(
+                                      "MEMBERSHIP",
+                                      m.id,
+                                      `${m.member.user.fullName} (${m.tier})`
+                                    )
+                                  }
+                                  className="rounded-full border border-red-200 px-4 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -2214,14 +2861,104 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
-            {tab === "womenSafety" && (
+            {tab === "womenSafety" && (() => {
+              const allCases = data.womenCases ?? [];
+              const pendingCount = allCases.filter((c) => c.status === "SUBMITTED").length;
+              const reviewCount = allCases.filter((c) => c.status === "UNDER_REVIEW").length;
+              const progressCount = allCases.filter((c) => c.status === "IN_PROGRESS").length;
+              const resolvedCount = allCases.filter((c) => c.status === "RESOLVED").length;
+
+              const q = womenSearch.trim().toLowerCase();
+              const filteredCases = allCases.filter((wc) => {
+                if (womenStatusFilter !== "ALL" && wc.status !== womenStatusFilter) {
+                  return false;
+                }
+                if (!q) return true;
+                return (
+                  wc.caseCode.toLowerCase().includes(q) ||
+                  wc.category.toLowerCase().includes(q) ||
+                  wc.location.toLowerCase().includes(q) ||
+                  wc.description.toLowerCase().includes(q) ||
+                  wc.status.toLowerCase().includes(q) ||
+                  wc.urgency.toLowerCase().includes(q) ||
+                  (wc.reporterName ?? "").toLowerCase().includes(q) ||
+                  (wc.reporterPhone ?? "").toLowerCase().includes(q) ||
+                  (wc.reporterEmail ?? "").toLowerCase().includes(q)
+                );
+              });
+
+              return (
               <div className="space-y-4">
-                {data.womenCases.length === 0 ? (
+                <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#133124]">
+                        Women Safety Cases ({filteredCases.length})
+                      </h2>
+                      <p className="text-xs text-[#2d6a4f]">
+                        View all pending, under review, in-progress, and resolved cases.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={womenSearch}
+                        onChange={(e) => setWomenSearch(e.target.value)}
+                        placeholder="Search case code, category, location, reporter..."
+                        className="w-full rounded-xl border border-[#c6e5d3] px-3 py-2 text-xs sm:w-64"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setWomenSearch((s) => s.trim())}
+                        className="rounded-xl border border-[#1b4332] px-3.5 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                      >
+                        Search
+                      </button>
+                      <select
+                        value={womenStatusFilter}
+                        onChange={(e) => setWomenStatusFilter(e.target.value)}
+                        className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Statuses ({allCases.length})</option>
+                        <option value="SUBMITTED">Pending ({pendingCount})</option>
+                        <option value="UNDER_REVIEW">Under Review ({reviewCount})</option>
+                        <option value="IN_PROGRESS">In Progress ({progressCount})</option>
+                        <option value="RESOLVED">Resolved ({resolvedCount})</option>
+                        <option value="CLOSED">Closed</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {[
+                      { id: "ALL", label: `All (${allCases.length})` },
+                      { id: "SUBMITTED", label: `Pending (${pendingCount})` },
+                      { id: "UNDER_REVIEW", label: `Under Review (${reviewCount})` },
+                      { id: "IN_PROGRESS", label: `In Progress (${progressCount})` },
+                      { id: "RESOLVED", label: `Resolved (${resolvedCount})` },
+                    ].map((pill) => (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setWomenStatusFilter(pill.id)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                          womenStatusFilter === pill.id
+                            ? "bg-[#1b4332] text-white"
+                            : "border border-[#dcece3] bg-[#f7fcf8] text-[#1b4332] hover:bg-[#e9f5ec]"
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredCases.length === 0 ? (
                   <p className="rounded-2xl border border-[#dcece3] bg-white p-6 text-sm text-[#1b4332]">
-                    No women safety cases submitted yet.
+                    No women safety cases match your filter.
                   </p>
                 ) : (
-                  data.womenCases.map((wc) => (
+                  filteredCases.map((wc) => (
                     <div
                       key={wc.id}
                       className="rounded-2xl border border-[#dcece3] bg-white p-5 shadow-sm"
@@ -2232,8 +2969,16 @@ export default function AdminDashboardPage() {
                             <span className="font-mono font-bold text-[#133124]">
                               {wc.caseCode}
                             </span>
-                            <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 font-bold text-[#1b4332]">
-                              {wc.status}
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                wc.status === "RESOLVED"
+                                  ? "bg-[#e9f5ec] text-[#1b4332]"
+                                  : wc.status === "IN_PROGRESS" || wc.status === "UNDER_REVIEW"
+                                  ? "bg-blue-100 text-blue-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {wc.status === "SUBMITTED" ? "PENDING" : wc.status}
                             </span>
                             <span className="rounded-full border border-[#dcece3] px-2.5 py-0.5 font-bold text-[#133124]">
                               Urgency: {wc.urgency}
@@ -2254,65 +2999,69 @@ export default function AdminDashboardPage() {
                         </div>
 
                         <div className="flex flex-wrap gap-2 text-xs">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSafetyCase(
-                                wc.id,
-                                "UNDER_REVIEW",
-                                "Case received and under review by our support desk."
-                              )
-                            }
-                            className="rounded-full border border-[#dcece3] px-3.5 py-1.5 font-bold text-[#1b4332]"
-                          >
-                            Under Review
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSafetyCase(
-                                wc.id,
-                                "IN_PROGRESS",
-                                "Support coordinator assigned and assistance in progress."
-                              )
-                            }
-                            className="rounded-full bg-[#40916c] px-3.5 py-1.5 font-bold text-white"
-                          >
-                            In Progress
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSafetyCase(
-                                wc.id,
-                                "RESOLVED",
-                                "Case resolved and follow-up completed."
-                              )
-                            }
-                            className="rounded-full bg-[#1b4332] px-3.5 py-1.5 font-bold text-white"
-                          >
-                            Mark Resolved
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWomenChatCase(wc);
-                              setWomenChatNote(wc.adminNotes || "");
-                            }}
-                            className="rounded-full border border-[#1b4332] bg-[#e9f5ec] px-3.5 py-1.5 font-bold text-[#133124] hover:bg-[#dcece3]"
-                          >
-                            Chat with Women
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWomenCallCase(wc);
-                              setWomenCallNote(wc.adminNotes || "");
-                            }}
-                            className="rounded-full border border-[#40916c] bg-white px-3.5 py-1.5 font-bold text-[#1b4332] hover:bg-[#f7fcf8]"
-                          >
-                            Call Assistant
-                          </button>
+                          {wc.status !== "RESOLVED" && wc.status !== "CLOSED" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSafetyCase(
+                                    wc.id,
+                                    "UNDER_REVIEW",
+                                    "Case received and under review by our support desk."
+                                  )
+                                }
+                                className="rounded-full border border-[#dcece3] px-3.5 py-1.5 font-bold text-[#1b4332]"
+                              >
+                                Under Review
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSafetyCase(
+                                    wc.id,
+                                    "IN_PROGRESS",
+                                    "Support coordinator assigned and assistance in progress."
+                                  )
+                                }
+                                className="rounded-full bg-[#40916c] px-3.5 py-1.5 font-bold text-white"
+                              >
+                                In Progress
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSafetyCase(
+                                    wc.id,
+                                    "RESOLVED",
+                                    "Case resolved and follow-up completed."
+                                  )
+                                }
+                                className="rounded-full bg-[#1b4332] px-3.5 py-1.5 font-bold text-white"
+                              >
+                                Mark Resolved
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setWomenChatCase(wc);
+                                  setWomenChatNote(wc.adminNotes || "");
+                                }}
+                                className="rounded-full border border-[#1b4332] bg-[#e9f5ec] px-3.5 py-1.5 font-bold text-[#133124] hover:bg-[#dcece3]"
+                              >
+                                Chat with Women
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setWomenCallCase(wc);
+                                  setWomenCallNote(wc.adminNotes || "");
+                                }}
+                                className="rounded-full border border-[#40916c] bg-white px-3.5 py-1.5 font-bold text-[#1b4332] hover:bg-[#f7fcf8]"
+                              >
+                                Call Assistant
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={() => deleteRecord("WOMEN_CASE", wc.id, wc.caseCode)}
@@ -2517,7 +3266,8 @@ export default function AdminDashboardPage() {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {tab === "donors" && (() => {
               const allDonors = data.donorMembers ?? [];
@@ -2844,6 +3594,7 @@ export default function AdminDashboardPage() {
                         className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs font-semibold"
                       >
                         <option value="ALL">All Payment Types</option>
+                        <option value="Cash in Hand (Pending)">Cash in Hand (Pending)</option>
                         <option value="Cash in Hand">Cash in Hand</option>
                         <option value="Online">Online</option>
                         <option value="UPI">UPI</option>
@@ -4000,6 +4751,150 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             )}
+
+            {tab === "messages" && (() => {
+              const allMessages = data.contactMessages ?? [];
+              const pendingCount = allMessages.filter((m) => !m.isResolved).length;
+              const resolvedCount = allMessages.filter((m) => m.isResolved).length;
+              const q = contactSearch.trim().toLowerCase();
+              const filteredMessages = allMessages.filter((m) => {
+                if (contactFilter === "PENDING" && m.isResolved) return false;
+                if (contactFilter === "RESOLVED" && !m.isResolved) return false;
+                if (!q) return true;
+                return (
+                  m.name.toLowerCase().includes(q) ||
+                  m.email.toLowerCase().includes(q) ||
+                  (m.phone ?? "").toLowerCase().includes(q) ||
+                  m.subject.toLowerCase().includes(q) ||
+                  m.message.toLowerCase().includes(q)
+                );
+              });
+
+              return (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-extrabold text-[#133124]">
+                          Contact Messages ({filteredMessages.length})
+                        </h2>
+                        <p className="text-xs text-[#2d6a4f]">
+                          Messages submitted from the public Contact Us page (/contact).
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={contactSearch}
+                          onChange={(e) => setContactSearch(e.target.value)}
+                          placeholder="Search name, email, phone, subject..."
+                          className="w-full rounded-xl border border-[#c6e5d3] px-3 py-2 text-xs sm:w-64"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setContactSearch((s) => s.trim())}
+                          className="rounded-xl border border-[#1b4332] px-3.5 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                        >
+                          Search
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {(
+                        [
+                          { id: "ALL", label: `All (${allMessages.length})` },
+                          { id: "PENDING", label: `Pending (${pendingCount})` },
+                          { id: "RESOLVED", label: `Resolved (${resolvedCount})` },
+                        ] as const
+                      ).map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => setContactFilter(pill.id)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                            contactFilter === pill.id
+                              ? "bg-[#1b4332] text-white"
+                              : "border border-[#dcece3] bg-[#f7fcf8] text-[#1b4332] hover:bg-[#e9f5ec]"
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {filteredMessages.length === 0 ? (
+                    <p className="rounded-2xl border border-[#dcece3] bg-white p-6 text-sm text-[#1b4332]">
+                      No contact messages found.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredMessages.map((m) => (
+                        <div
+                          key={m.id}
+                          className="rounded-2xl border border-[#dcece3] bg-white p-5 text-xs shadow-sm"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-extrabold text-[#133124]">{m.subject}</p>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                    m.isResolved
+                                      ? "bg-[#e9f5ec] text-[#1b4332]"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {m.isResolved ? "RESOLVED" : "PENDING"}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[#1b4332]">
+                                <strong>{m.name}</strong> • {m.email}
+                                {m.phone ? ` • ${m.phone}` : ""} •{" "}
+                                {new Date(m.createdAt).toLocaleString("en-IN")}
+                              </p>
+                              <p className="mt-2 whitespace-pre-wrap rounded-xl bg-[#f7fcf8] p-3 text-sm text-[#133124]">
+                                {m.message}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <a
+                                href={`mailto:${m.email}?subject=${encodeURIComponent(
+                                  `Re: ${m.subject}`
+                                )}`}
+                                className="rounded-full border border-[#1b4332] px-3.5 py-1.5 font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                              >
+                                Reply
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => toggleContactResolved(m.id, !m.isResolved)}
+                                className={`rounded-full px-3.5 py-1.5 font-bold ${
+                                  m.isResolved
+                                    ? "border border-amber-300 text-amber-800 hover:bg-amber-50"
+                                    : "bg-[#1b4332] text-white"
+                                }`}
+                              >
+                                {m.isResolved ? "Reopen" : "Mark Resolved"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  deleteRecord("CONTACT_MESSAGE", m.id, `${m.name} — ${m.subject}`)
+                                }
+                                className="rounded-full border border-red-200 px-3.5 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {tab === "audit" && (
               <div className="overflow-x-auto rounded-2xl border border-[#dcece3] bg-white">

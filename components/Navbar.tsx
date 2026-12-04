@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ChevronDown,
   LogIn,
+  LogOut,
   Menu,
   ShieldCheck,
   Sprout,
@@ -17,6 +18,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
 
 type MegaItem = {
@@ -33,10 +35,28 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileAccordion, setMobileAccordion] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (isSupabaseConfigured()) {
+      const supabase = createClient();
+      supabase.auth.getSession().then(({ data }) => {
+        setHasSession(Boolean(data.session));
+      }).catch(() => {});
+    }
+  }, [pathname]);
+
+  async function handleMobileSignOut() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    if (isSupabaseConfigured()) {
+      const supabase = createClient();
+      await supabase.auth.signOut().catch(() => {});
+    }
+    setHasSession(false);
+    setMobileOpen(false);
+    router.push("/");
+  }
 
   const megaMenus: Record<string, { href: string; items: MegaItem[] }> = {
     foundation: {
@@ -377,7 +397,19 @@ export function Navbar() {
                     {t.nav.volunteerLogin}
                   </Link>
                 </div>
-                <div className="flex items-center justify-end pt-2">
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  {hasSession ? (
+                    <button
+                      type="button"
+                      onClick={handleMobileSignOut}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  ) : (
+                    <span />
+                  )}
                   <Link
                     href="/donate"
                     onClick={() => setMobileOpen(false)}

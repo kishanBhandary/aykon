@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 import { AuthError, requireRole } from "@/lib/auth";
+import { getAuditCutoffDate, pruneExpiredAuditLogs } from "@/lib/audit";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
@@ -9,6 +10,8 @@ export async function GET(request: NextRequest) {
     if (!isDatabaseConfigured()) {
       return NextResponse.json({ error: "Database not configured" }, { status: 503 });
     }
+
+    await pruneExpiredAuditLogs();
 
     const [
       totalMembers,
@@ -34,6 +37,7 @@ export async function GET(request: NextRequest) {
       womenCases,
       luckyDrawTickets,
       donorUsersRaw,
+      contactMessages,
     ] = await Promise.all([
       prisma.member.count(),
       prisma.volunteer.count(),
@@ -50,7 +54,7 @@ export async function GET(request: NextRequest) {
       prisma.member.findMany({
         include: {
           user: { select: { fullName: true, email: true, phone: true, isActive: true } },
-          memberships: { orderBy: { createdAt: "desc" }, take: 1 },
+          memberships: { orderBy: { createdAt: "desc" } },
         },
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -91,6 +95,7 @@ export async function GET(request: NextRequest) {
       }),
       prisma.announcement.findMany({ orderBy: { publishedAt: "desc" }, take: 20 }),
       prisma.auditLog.findMany({
+        where: { createdAt: { gte: getAuditCutoffDate() } },
         include: { actor: { select: { fullName: true, email: true } } },
         orderBy: { createdAt: "desc" },
         take: 40,
@@ -118,32 +123,41 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: "desc" },
         take: 200,
       }),
+      prisma.contactMessage.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
     ]);
 
-    const donorMembers = donorUsersRaw.map((u) => {
-      const userEmail = u.email.toLowerCase();
-      const userDonations = donations.filter(
-        (d) => d.userId === u.id || d.donorEmail.toLowerCase() === userEmail
-      );
-      const totalDonatedInr = userDonations
-        .filter((d) => d.status === "VERIFIED")
-        .reduce((sum, d) => sum + Math.round(d.amountInPaise / 100), 0);
+    const donorMembers = donorUsersRaw
+      .map((u) => {
+        const userEmail = u.email.toLowerCase();
+        const verifiedDonations = donations.filter(
+          (d) =>
+            d.status === "VERIFIED" &&
+            (d.userId === u.id || d.donorEmail.toLowerCase() === userEmail)
+        );
+        const totalDonatedInr = verifiedDonations.reduce(
+          (sum, d) => sum + Math.round(d.amountInPaise / 100),
+          0
+        );
 
-      return {
-        id: u.id,
-        email: u.email,
-        fullName: u.fullName,
-        phone: u.phone,
-        role: u.role,
-        isActive: u.isActive,
-        createdAt: u.createdAt,
-        member: u.member,
-        luckyDrawTickets: u.luckyDrawTickets,
-        totalDonatedInr,
-        donationsCount: userDonations.length,
-        donations: userDonations,
-      };
-    });
+        return {
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName,
+          phone: u.phone,
+          role: u.role,
+          isActive: u.isActive,
+          createdAt: u.createdAt,
+          member: u.member,
+          luckyDrawTickets: u.luckyDrawTickets,
+          totalDonatedInr,
+          donationsCount: verifiedDonations.length,
+          donations: verifiedDonations,
+        };
+      })
+      .filter((d) => d.donationsCount > 0);
 
     return NextResponse.json({
       currentAdmin,
@@ -172,6 +186,7 @@ export async function GET(request: NextRequest) {
       womenCases,
       luckyDrawTickets,
       donorMembers,
+      contactMessages,
     });
   } catch (err) {
     if (err instanceof AuthError) {

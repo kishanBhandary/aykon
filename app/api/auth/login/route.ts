@@ -1,6 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { isDatabaseConfigured } from "@/lib/prisma";
+import { ADMIN_SESSION_COOKIE, createAdminSessionToken } from "@/lib/admin-session";
 import { resolveOrProvisionDbUser } from "@/lib/auth";
 import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 
@@ -102,5 +103,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({ user: dbUser });
+  const response = NextResponse.json({ user: dbUser });
+
+  if (dbUser.role === UserRole.ADMIN) {
+    const adminSession = createAdminSessionToken(dbUser.id);
+    response.cookies.set(ADMIN_SESSION_COOKIE, adminSession.token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: adminSession.maxAgeSeconds,
+    });
+  } else {
+    response.cookies.set(ADMIN_SESSION_COOKIE, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+
+  return response;
 }

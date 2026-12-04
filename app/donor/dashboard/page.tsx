@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Printer,
+  RefreshCw,
   Sparkles,
   Ticket,
   UserCheck,
@@ -92,6 +93,7 @@ export default function DonorDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<DonorDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<DonorTab>("donate");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -165,6 +167,15 @@ export default function DonorDashboardPage() {
       setProfOccupation(json.member?.occupation || "");
     }
     setLoading(false);
+  }
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await loadDashboard();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   useEffect(() => {
@@ -429,20 +440,30 @@ export default function DonorDashboardPage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="text-xs font-bold text-[#1b4332]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#dcece3] bg-[#f7fcf8] px-3 py-1.5 text-xs font-bold text-[#1b4332]"
           >
-            Sign Out
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
           </button>
         </header>
 
         <main className="mx-auto w-full max-w-[1200px] flex-1 p-4 sm:p-8">
-          <div className="mb-6 hidden items-center justify-between lg:flex">
+          <div className="mb-6 flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#40916c]">
                 AYKON FOUNDATION TRUST (R) • DONOR PORTAL
               </p>
               <h1 className="text-2xl font-extrabold text-[#133124]">{activeLabel}</h1>
             </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-full border border-[#dcece3] bg-white px-4 py-2 text-xs font-bold text-[#1b4332] shadow-sm hover:bg-[#e9f5ec] disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
           </div>
 
           {loading || !data ? (

@@ -14,6 +14,7 @@ import {
   HeartHandshake,
   LogOut,
   Menu,
+  RefreshCw,
   Settings,
   TreePine,
   UserCheck,
@@ -52,6 +53,8 @@ type MemberPayload = {
     id: string;
     amountInPaise: number;
     purpose: string;
+    paymentType?: string;
+    transactionId?: string | null;
     status: string;
     referenceCode: string;
     createdAt: string;
@@ -146,6 +149,7 @@ export default function MemberDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<MemberPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<MemberTab>("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -220,6 +224,16 @@ export default function MemberDashboardPage() {
     setLoading(false);
   }
 
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await loadPortal();
+      setStatusMsg("Dashboard refreshed.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   useEffect(() => {
     loadPortal();
   }, []);
@@ -268,6 +282,24 @@ export default function MemberDashboardPage() {
         return;
       }
 
+      let paymentSettled = false;
+
+      const cancelPendingPlan = async (reason: string) => {
+        if (paymentSettled) return;
+        paymentSettled = true;
+        await fetch("/api/member/cancel-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            donationId: orderData.donationId,
+            reason,
+          }),
+        }).catch(() => {});
+        setStatusMsg(`Payment cancelled: ${reason}`);
+        await loadPortal();
+        setPayingPlan(false);
+      };
+
       const rzp = new window.Razorpay({
         key: orderData.keyId,
         amount: orderData.amountInPaise,
@@ -286,6 +318,7 @@ export default function MemberDashboardPage() {
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
+          paymentSettled = true;
           const verifyRes = await fetch("/api/member/verify-plan", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -315,8 +348,13 @@ export default function MemberDashboardPage() {
           setPayingPlan(false);
         },
         modal: {
-          ondismiss: () => setPayingPlan(false),
+          ondismiss: () => {
+            void cancelPendingPlan("Cancelled by user at Razorpay checkout");
+          },
         },
+      });
+      rzp.on("payment.failed", (resp: { error?: { description?: string } }) => {
+        void cancelPendingPlan(resp?.error?.description || "Payment failed at Razorpay");
       });
       rzp.open();
     } catch {
@@ -501,6 +539,15 @@ export default function MemberDashboardPage() {
               </p>
               <h1 className="text-2xl font-extrabold text-[#133124]">{activeLabel}</h1>
             </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-full border border-[#dcece3] bg-white px-4 py-2 text-xs font-bold text-[#1b4332] shadow-sm hover:bg-[#e9f5ec] disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
           </div>
 
           {statusMsg && (
@@ -800,40 +847,70 @@ export default function MemberDashboardPage() {
                     </p>
                   ) : (
                     <div className="space-y-3">
-                      {data.donations.map((d) => (
-                        <div
-                          key={d.id}
-                          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#dcece3] bg-white p-5"
-                        >
-                          <div>
-                            <p className="text-sm font-bold text-[#133124]">
-                              ₹{(d.amountInPaise / 100).toLocaleString("en-IN")} — {d.purpose}
-                            </p>
-                            <p className="text-xs text-[#1b4332]">
-                              Ref: {d.referenceCode} • Status: {d.status} •{" "}
-                              {new Date(d.createdAt).toLocaleDateString("en-IN")}
-                            </p>
-                            {d.project && (
-                              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#f7fcf8] px-2.5 py-1 text-xs font-semibold text-[#1b4332]">
-                                <TreePine className="h-3.5 w-3.5" />
-                                <span>
-                                  Plant/Project: {d.project.title} ({d.project.location} •{" "}
-                                  {d.project.treesPlanted} trees planted)
-                                </span>
+                      {data.donations.map((d) => {
+                        const isCancelled = d.status === "FAILED";
+                        const isCashPending =
+                          d.status === "PENDING" &&
+                          d.paymentType?.toLowerCase().includes("cash");
+                        return (
+                          <div
+                            key={d.id}
+                            className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
+                              isCancelled
+                                ? "border-red-200 bg-red-50/40"
+                                : "border-[#dcece3] bg-white"
+                            }`}
+                          >
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-bold text-[#133124]">
+                                  ₹{(d.amountInPaise / 100).toLocaleString("en-IN")} — {d.purpose}
+                                </p>
+                                {isCancelled && (
+                                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
+                                    Payment Cancelled
+                                  </span>
+                                )}
+                                {isCashPending && (
+                                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                                    Cash Payment Pending
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-[#1b4332]">
+                                Ref: {d.referenceCode} • Status:{" "}
+                                <strong className={isCancelled ? "text-red-700" : undefined}>
+                                  {isCancelled ? "CANCELLED / FAILED" : d.status}
+                                </strong>{" "}
+                                • {new Date(d.createdAt).toLocaleDateString("en-IN")}
                               </p>
+                              {isCancelled && (
+                                <p className="mt-1.5 rounded-lg bg-red-100/70 px-2.5 py-1 text-xs font-medium text-red-800">
+                                  Reason: {d.transactionId || "Payment was cancelled before completion."}
+                                </p>
+                              )}
+                              {d.project && (
+                                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#f7fcf8] px-2.5 py-1 text-xs font-semibold text-[#1b4332]">
+                                  <TreePine className="h-3.5 w-3.5" />
+                                  <span>
+                                    Plant/Project: {d.project.title} ({d.project.location} •{" "}
+                                    {d.project.treesPlanted} trees planted)
+                                  </span>
+                                </p>
+                              )}
+                            </div>
+                            {d.receipt && d.status === "VERIFIED" && (
+                              <a
+                                href={`/api/receipts/${d.receipt.id}/pdf`}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                Receipt PDF ({d.receipt.receiptNumber})
+                              </a>
                             )}
                           </div>
-                          {d.receipt && d.status === "VERIFIED" && (
-                            <a
-                              href={`/api/receipts/${d.receipt.id}/pdf`}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                              Receipt PDF ({d.receipt.receiptNumber})
-                            </a>
-                          )}
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

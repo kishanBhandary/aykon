@@ -151,6 +151,30 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Enforce timed admin session cookie on /admin pages and /api/admin/* endpoints
+  const isAdminRoute =
+    (pathname.startsWith("/admin") && pathname !== "/admin/login") ||
+    pathname.startsWith("/api/admin/");
+  if (isAdminRoute && !hasBearerHeader) {
+    const adminToken = request.cookies.get("aykon_admin_session")?.value;
+    const expiresAtMs = adminToken ? Number(adminToken.split(".")[1]) : NaN;
+    if (!adminToken || !Number.isFinite(expiresAtMs) || Date.now() >= expiresAtMs) {
+      if (protectedApi) {
+        const res = NextResponse.json(
+          { error: "Admin session expired. Please sign in again." },
+          { status: 401 }
+        );
+        res.cookies.delete("aykon_admin_session");
+        return res;
+      }
+      const loginUrl = new URL("/admin/login", request.url);
+      loginUrl.searchParams.set("reason", "session_expired");
+      const res = NextResponse.redirect(loginUrl);
+      res.cookies.delete("aykon_admin_session");
+      return res;
+    }
+  }
+
   return response;
 }
 

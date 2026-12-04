@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 import { z } from "zod";
 import { AuthError, requireRole } from "@/lib/auth";
-import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import { isDatabaseConfigured, prisma, withDbRetry } from "@/lib/prisma";
 import { getFinancialYear, verifyRazorpayPaymentSignature } from "@/lib/razorpay";
 
 const verifyPlanSchema = z.object({
@@ -70,7 +70,8 @@ export async function POST(request: NextRequest) {
       .toString("hex")
       .toUpperCase()}`;
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withDbRetry(() =>
+      prisma.$transaction(async (tx) => {
       await tx.payment.update({
         where: { id: donation.payment!.id },
         data: {
@@ -147,7 +148,8 @@ export async function POST(request: NextRequest) {
       });
 
       return { receipt, member, membership };
-    });
+      })
+    );
 
     return NextResponse.json({
       ok: true,

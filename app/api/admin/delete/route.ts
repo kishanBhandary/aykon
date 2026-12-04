@@ -15,10 +15,12 @@ const deleteSchema = z.object({
     "DONATION",
     "DONOR",
     "MEMBER",
+    "MEMBERSHIP",
     "VOLUNTEER",
     "WOMEN_CASE",
     "COURSE",
     "ANNOUNCEMENT",
+    "CONTACT_MESSAGE",
   ]),
   id: z.string().min(1),
 });
@@ -57,6 +59,9 @@ export async function POST(request: NextRequest) {
       case "MEMBER":
         await prisma.member.delete({ where: { id } });
         break;
+      case "MEMBERSHIP":
+        await prisma.membership.delete({ where: { id } });
+        break;
       case "VOLUNTEER":
         await prisma.volunteer.delete({ where: { id } });
         break;
@@ -68,6 +73,9 @@ export async function POST(request: NextRequest) {
         break;
       case "ANNOUNCEMENT":
         await prisma.announcement.delete({ where: { id } });
+        break;
+      case "CONTACT_MESSAGE":
+        await prisma.contactMessage.delete({ where: { id } });
         break;
       case "DONOR": {
         if (id === admin.id) {

@@ -15,6 +15,10 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     router.prefetch("/admin");
+    const reason = new URLSearchParams(window.location.search).get("reason");
+    if (reason === "session_expired") {
+      setError("Your admin session expired for security. Please sign in again.");
+    }
   }, [router]);
 
   async function handleAdminSignIn(e: React.FormEvent) {

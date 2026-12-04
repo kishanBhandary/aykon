@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   LogOut,
   Menu,
+  RefreshCw,
   Sprout,
   UserCheck,
   X,
@@ -68,6 +69,7 @@ export default function VolunteerDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<VolunteerPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<VolunteerTab>("profile");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [skillsText, setSkillsText] = useState("Tree Plantation, Community Outreach");
@@ -98,6 +100,15 @@ export default function VolunteerDashboardPage() {
       }
     }
     setLoading(false);
+  }
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await loadDashboard();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   useEffect(() => {
@@ -300,11 +311,22 @@ export default function VolunteerDashboardPage() {
               </p>
               <h1 className="text-2xl font-extrabold text-[#133124]">{activeLabel}</h1>
             </div>
-            {data && (
-              <span className="rounded-full bg-[#e9f5ec] px-4 py-1.5 text-xs font-bold text-[#1b4332]">
-                Status: {data.volunteer?.status || "PROFILE INCOMPLETE"}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {data && (
+                <span className="rounded-full bg-[#e9f5ec] px-4 py-1.5 text-xs font-bold text-[#1b4332]">
+                  Status: {data.volunteer?.status || "PROFILE INCOMPLETE"}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="inline-flex items-center gap-2 rounded-full border border-[#dcece3] bg-white px-4 py-2 text-xs font-bold text-[#1b4332] shadow-sm hover:bg-[#e9f5ec] disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+              </button>
+            </div>
           </div>
 
           {data?.volunteer?.adminRemarks && (

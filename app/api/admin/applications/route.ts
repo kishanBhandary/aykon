@@ -47,25 +47,46 @@ export async function PATCH(request: NextRequest) {
 
       const refMatch = membership.notes?.match(/Ref:\s*(AYK-MEMPAY-[A-Z0-9-]+)/);
 
+      const otherApprovedCount =
+        parsed.data.status === "REJECTED"
+          ? await prisma.membership.count({
+              where: {
+                memberId: membership.memberId,
+                id: { not: membership.id },
+                status: "APPROVED",
+              },
+            })
+          : 0;
+
+      const updatedNotes =
+        parsed.data.status === "APPROVED" && membership.notes
+          ? membership.notes.replace(/Pay Later \(Cash\)/gi, "Cash in Hand")
+          : membership.notes;
+
       await prisma.$transaction(async (tx) => {
         await tx.membership.update({
           where: { id: membership.id },
           data: {
             status: parsed.data.status,
-            cardNumber,
+            cardNumber: parsed.data.status === "REJECTED" ? null : cardNumber,
+            notes: updatedNotes,
             startDate: parsed.data.status === "APPROVED" ? new Date() : membership.startDate,
             reviewedBy: admin.id,
             reviewedAt: new Date(),
           },
         });
-        await tx.member.update({
-          where: { id: membership.memberId },
-          data: {
-            status: parsed.data.status,
-            adminRemarks: parsed.data.remarks || null,
-            joinedAt: parsed.data.status === "APPROVED" ? new Date() : membership.member.joinedAt,
-          },
-        });
+
+        if (!(parsed.data.status === "REJECTED" && otherApprovedCount > 0)) {
+          await tx.member.update({
+            where: { id: membership.memberId },
+            data: {
+              status: parsed.data.status,
+              adminRemarks: parsed.data.remarks || null,
+              joinedAt: parsed.data.status === "APPROVED" ? new Date() : membership.member.joinedAt,
+            },
+          });
+        }
+
         await tx.notification.create({
           data: {
             userId: membership.member.userId,
@@ -78,30 +99,37 @@ export async function PATCH(request: NextRequest) {
           },
         });
 
-        if (parsed.data.status === "APPROVED" && refMatch?.[1]) {
-          const pendingDonation = await tx.donation.findUnique({
+        if (refMatch?.[1]) {
+          const linkedDonation = await tx.donation.findUnique({
             where: { referenceCode: refMatch[1] },
           });
-          if (pendingDonation && pendingDonation.status === "PENDING") {
-            const now = new Date();
-            await tx.donation.update({
-              where: { id: pendingDonation.id },
-              data: {
-                status: "VERIFIED",
-                paymentType: "Cash in Hand",
-                transactionId: pendingDonation.referenceCode,
-              },
-            });
-            await tx.receipt.upsert({
-              where: { donationId: pendingDonation.id },
-              update: {},
-              create: {
-                donationId: pendingDonation.id,
-                receiptNumber: `AYK-RCPT-${now.getFullYear()}-${pendingDonation.referenceCode.slice(-6)}`,
-                financialYear: getFinancialYear(now),
-                issuedAt: now,
-              },
-            });
+          if (linkedDonation) {
+            if (parsed.data.status === "APPROVED" && linkedDonation.status === "PENDING") {
+              const now = new Date();
+              await tx.donation.update({
+                where: { id: linkedDonation.id },
+                data: {
+                  status: "VERIFIED",
+                  paymentType: "Cash in Hand",
+                  transactionId: linkedDonation.referenceCode,
+                },
+              });
+              await tx.receipt.upsert({
+                where: { donationId: linkedDonation.id },
+                update: {},
+                create: {
+                  donationId: linkedDonation.id,
+                  receiptNumber: `AYK-RCPT-${now.getFullYear()}-${linkedDonation.referenceCode.slice(-6)}`,
+                  financialYear: getFinancialYear(now),
+                  issuedAt: now,
+                },
+              });
+            } else if (parsed.data.status === "REJECTED" && linkedDonation.status !== "FAILED") {
+              await tx.donation.update({
+                where: { id: linkedDonation.id },
+                data: { status: "FAILED" },
+              });
+            }
           }
         }
       });

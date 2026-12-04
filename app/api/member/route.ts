@@ -17,7 +17,12 @@ export async function GET(request: NextRequest) {
       await Promise.all([
         prisma.member.findUnique({
           where: { userId: user.id },
-          include: { memberships: { orderBy: { createdAt: "desc" } } },
+          include: {
+            memberships: {
+              where: { status: { not: "REJECTED" } },
+              orderBy: { createdAt: "desc" },
+            },
+          },
         }),
         prisma.donation.findMany({
           where: { OR: [{ userId: user.id }, { donorEmail: user.email }] },

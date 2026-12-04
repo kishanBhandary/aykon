@@ -1,6 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { prisma, isDatabaseConfigured } from "@/lib/prisma";
+import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-session";
 import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
@@ -177,6 +178,14 @@ export async function requireRole(
   const user = await requireUser(request);
   if (!allowedRoles.includes(user.role)) {
     throw new AuthError("Insufficient permissions", 403);
+  }
+  const isAdminOnly = allowedRoles.length === 1 && allowedRoles[0] === UserRole.ADMIN;
+  const hasBearer = Boolean(request?.headers.get("authorization")?.startsWith("Bearer "));
+  if (isAdminOnly && request && !hasBearer) {
+    const adminCookie = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+    if (!verifyAdminSessionToken(adminCookie, user.id)) {
+      throw new AuthError("Admin session expired. Please sign in again.", 401);
+    }
   }
   return user;
 }
