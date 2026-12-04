@@ -128,6 +128,8 @@ async function uploadToSupabaseStorageFallback(
   return pub.publicUrl;
 }
 
+let cloudinaryDisabledReason: string | null = null;
+
 export async function uploadImageToCloudinary(
   file: File,
   folder = "aykon/profiles"
@@ -137,7 +139,13 @@ export async function uploadImageToCloudinary(
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   const fileBuffer = Buffer.from(await file.arrayBuffer());
 
-  if (cloudName && apiKey && apiSecret) {
+  if (
+    !cloudinaryDisabledReason &&
+    cloudName &&
+    cloudName.toLowerCase() !== "root" &&
+    apiKey &&
+    apiSecret
+  ) {
     try {
       const timestamp = Math.floor(Date.now() / 1000);
       const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
@@ -168,6 +176,10 @@ export async function uploadImageToCloudinary(
       }
       throw new Error(data.error?.message || `Cloudinary returned HTTP ${status}`);
     } catch (cloudErr) {
+      const msg = cloudErr instanceof Error ? cloudErr.message : String(cloudErr);
+      if (msg.toLowerCase().includes("invalid cloud_name")) {
+        cloudinaryDisabledReason = msg;
+      }
       console.warn("Cloudinary upload failed, falling back to Supabase Storage:", cloudErr);
     }
   }

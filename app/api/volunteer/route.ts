@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
       }),
       prisma.event.findMany({
         where: { isPublished: true, status: { in: ["UPCOMING", "ONGOING"] } },
+        include: { _count: { select: { registrations: true } } },
         orderBy: { startDate: "asc" },
         take: 12,
       }),

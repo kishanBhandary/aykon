@@ -46,8 +46,13 @@ type VolunteerPayload = {
   upcomingEvents: Array<{
     id: string;
     title: string;
+    description: string;
     location: string;
     startDate: string;
+    imageUrl: string | null;
+    capacity: number | null;
+    status: string;
+    _count?: { registrations: number };
   }>;
   participations: Array<{
     id: string;
@@ -416,32 +421,74 @@ export default function VolunteerDashboardPage() {
                 <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
                   <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
                     <Sprout className="h-5 w-5 text-[#1b4332]" />
-                    Volunteering Opportunities
+                    Volunteering Opportunities &amp; Events
                   </h2>
-                  <div className="mt-4 space-y-3">
+                  <p className="mt-1 text-xs text-[#2d6a4f]">
+                    Review full event details below and join directly from your Volunteer Dashboard.
+                  </p>
+                  <div className="mt-4 grid gap-4 md:grid-cols-2">
                     {data.upcomingEvents.length === 0 ? (
                       <p className="text-xs text-[#1b4332]">No upcoming events available.</p>
                     ) : (
-                      data.upcomingEvents.map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-[#e9f5ec] p-4"
-                        >
-                          <div>
-                            <p className="text-sm font-bold text-[#133124]">{ev.title}</p>
-                            <p className="text-xs text-[#1b4332]">
-                              {new Date(ev.startDate).toLocaleDateString("en-IN")} • {ev.location}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => joinEvent(ev.id)}
-                            className="shrink-0 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
+                      data.upcomingEvents.map((ev) => {
+                        const alreadyJoined = data.participations.some(
+                          (p) => p.event.id === ev.id
+                        );
+                        const regCount = ev._count?.registrations ?? 0;
+                        return (
+                          <div
+                            key={ev.id}
+                            className="flex flex-col justify-between rounded-2xl border border-[#e9f5ec] bg-[#f7fcf8] p-4"
                           >
-                            Join
-                          </button>
-                        </div>
-                      ))
+                            <div>
+                              {ev.imageUrl && (
+                                <img
+                                  src={ev.imageUrl}
+                                  alt={ev.title}
+                                  className="mb-3 h-36 w-full rounded-xl object-cover"
+                                />
+                              )}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">
+                                  {ev.status}
+                                </span>
+                                <span className="text-[11px] font-semibold text-[#2d6a4f]">
+                                  {regCount}
+                                  {ev.capacity ? ` / ${ev.capacity}` : ""} joined
+                                </span>
+                              </div>
+                              <p className="mt-2 text-sm font-extrabold text-[#133124]">
+                                {ev.title}
+                              </p>
+                              <p className="mt-1 text-xs font-medium text-[#1b4332]">
+                                {new Date(ev.startDate).toLocaleString("en-IN", {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                })}{" "}
+                                • {ev.location}
+                              </p>
+                              <p className="mt-2 text-xs leading-relaxed text-[#2d6a4f]">
+                                {ev.description}
+                              </p>
+                            </div>
+                            <div className="mt-4 pt-2">
+                              {alreadyJoined ? (
+                                <span className="inline-flex w-full items-center justify-center rounded-full bg-[#e9f5ec] px-4 py-2 text-xs font-bold text-[#1b4332]">
+                                  Joined ✓
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => joinEvent(ev.id)}
+                                  className="w-full rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#133124]"
+                                >
+                                  Join Event
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>

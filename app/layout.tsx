@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n";
+import { PromoPopup } from "@/components/PromoPopup";
+import { ScrollRevealInit } from "@/components/ScrollRevealInit";
+import { CookieConsent } from "@/components/CookieConsent";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
@@ -19,7 +22,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-white text-[#133124]">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          <ScrollRevealInit />
+          <PromoPopup />
+          <CookieConsent />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );

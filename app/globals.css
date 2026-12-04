@@ -47,17 +47,3 @@
 .animate-marquee-rtl:hover {
   animation-play-state: paused;
 }
-
-button,
-[role="button"] {
-  transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    opacity 150ms ease,
-    box-shadow 150ms ease;
-}
-
-button:active:not(:disabled),
-[role="button"]:active {
-  transform: scale(0.97);
-}

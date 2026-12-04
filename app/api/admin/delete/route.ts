@@ -10,6 +10,7 @@ const deleteSchema = z.object({
   type: z.enum([
     "PHOTO",
     "EVENT",
+    "EVENT_REGISTRATION",
     "CAMPAIGN",
     "PROJECT",
     "DONATION",
@@ -46,6 +47,9 @@ export async function POST(request: NextRequest) {
         break;
       case "EVENT":
         await prisma.event.delete({ where: { id } });
+        break;
+      case "EVENT_REGISTRATION":
+        await prisma.eventRegistration.delete({ where: { id } });
         break;
       case "CAMPAIGN":
         await prisma.campaign.delete({ where: { id } });

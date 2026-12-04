@@ -121,12 +121,14 @@ type AdminOverview = {
   events: Array<{
     id: string;
     title: string;
+    location?: string;
     startDate: string;
     status: string;
     registrations: Array<{
       id: string;
       name: string;
       email: string;
+      phone?: string | null;
       roleType: string;
       attendance: string;
     }>;
@@ -261,6 +263,8 @@ export default function AdminDashboardPage() {
   const [memberSubTab, setMemberSubTab] = useState<"members" | "failed">("members");
   const [donorSearch, setDonorSearch] = useState("");
   const [selectedDonorId, setSelectedDonorId] = useState<string | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedVolunteerEventId, setSelectedVolunteerEventId] = useState<string | null>(null);
 
   // Manual Member form state
   const [showAddMember, setShowAddMember] = useState(false);
@@ -947,6 +951,7 @@ export default function AdminDashboardPage() {
     type:
       | "PHOTO"
       | "EVENT"
+      | "EVENT_REGISTRATION"
       | "CAMPAIGN"
       | "PROJECT"
       | "DONATION"
@@ -979,6 +984,14 @@ export default function AdminDashboardPage() {
           return { ...prev, gallery: prev.gallery.filter((g) => g.id !== id) };
         case "EVENT":
           return { ...prev, events: prev.events.filter((e) => e.id !== id) };
+        case "EVENT_REGISTRATION":
+          return {
+            ...prev,
+            events: prev.events.map((ev) => ({
+              ...ev,
+              registrations: ev.registrations.filter((r) => r.id !== id),
+            })),
+          };
         case "CAMPAIGN":
           return { ...prev, campaigns: (prev.campaigns ?? []).filter((c) => c.id !== id) };
         case "PROJECT":
@@ -2744,8 +2757,187 @@ export default function AdminDashboardPage() {
               );
             })()}
 
-            {tab === "volunteers" && (
-              <div className="space-y-3">
+            {tab === "volunteers" && (() => {
+              const selectedVolEvent = selectedVolunteerEventId
+                ? data.events.find((ev) => ev.id === selectedVolunteerEventId) ?? null
+                : null;
+
+              return (
+              <div className="space-y-6">
+                {/* Events & Campaigns Volunteer Lists */}
+                <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                  <div className="mb-4">
+                    <h2 className="text-base font-extrabold text-[#133124]">
+                      Events &amp; Campaigns — Volunteer Lists
+                    </h2>
+                    <p className="text-xs text-[#2d6a4f]">
+                      Click View Volunteer List on any event or campaign to see joined volunteers or delete entries.
+                    </p>
+                  </div>
+
+                  {selectedVolEvent ? (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef6f0] pb-3">
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedVolunteerEventId(null)}
+                            className="mb-2 rounded-full border border-[#1b4332] px-3 py-1 text-[11px] font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                          >
+                            ← Back to Events &amp; Campaigns
+                          </button>
+                          <h3 className="text-base font-extrabold text-[#133124]">
+                            {selectedVolEvent.title} — Volunteers Joined ({selectedVolEvent.registrations.length})
+                          </h3>
+                          <p className="text-xs text-[#2d6a4f]">
+                            {new Date(selectedVolEvent.startDate).toLocaleString("en-IN")}
+                            {selectedVolEvent.location ? ` • ${selectedVolEvent.location}` : ""}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteRecord("EVENT", selectedVolEvent.id, selectedVolEvent.title);
+                            setSelectedVolunteerEventId(null);
+                          }}
+                          className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50"
+                        >
+                          Delete Event
+                        </button>
+                      </div>
+
+                      {selectedVolEvent.registrations.length === 0 ? (
+                        <p className="text-xs text-[#2d6a4f]">
+                          No volunteers have joined this event yet.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[600px] text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                                <th className="py-2 pr-3 font-bold">Volunteer Name</th>
+                                <th className="py-2 pr-3 font-bold">Contact</th>
+                                <th className="py-2 pr-3 font-bold">Role</th>
+                                <th className="py-2 pr-3 font-bold">Attendance</th>
+                                <th className="py-2 font-bold">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#eef6f0]">
+                              {selectedVolEvent.registrations.map((r) => (
+                                <tr key={r.id}>
+                                  <td className="py-2.5 pr-3 font-bold text-[#133124]">{r.name}</td>
+                                  <td className="py-2.5 pr-3">
+                                    <p>{r.email}</p>
+                                    {r.phone && (
+                                      <p className="text-[11px] text-[#2d6a4f]">{r.phone}</p>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 pr-3">{r.roleType}</td>
+                                  <td className="py-2.5 pr-3">
+                                    <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">
+                                      {r.attendance}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5">
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => markAttendance(r.id, "PRESENT")}
+                                        className="rounded-full bg-[#1b4332] px-2.5 py-1 text-[11px] font-bold text-white"
+                                      >
+                                        Present
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => markAttendance(r.id, "ABSENT")}
+                                        className="rounded-full border border-[#dcece3] px-2.5 py-1 text-[11px] font-bold"
+                                      >
+                                        Absent
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          deleteRecord("EVENT_REGISTRATION", r.id, r.name)
+                                        }
+                                        className="rounded-full border border-red-200 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {data.events.length === 0 && (data.campaigns ?? []).length === 0 ? (
+                        <p className="text-xs text-[#2d6a4f]">No events or campaigns yet.</p>
+                      ) : (
+                        <>
+                          {data.events.map((ev) => (
+                            <div
+                              key={ev.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-4 text-xs"
+                            >
+                              <div>
+                                <p className="text-sm font-bold text-[#133124]">{ev.title}</p>
+                                <p className="text-[#1b4332]">
+                                  Event • {new Date(ev.startDate).toLocaleDateString("en-IN")}
+                                  {ev.location ? ` • ${ev.location}` : ""} •{" "}
+                                  <strong>{ev.registrations.length}</strong> volunteers joined
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedVolunteerEventId(ev.id)}
+                                  className="rounded-full bg-[#1b4332] px-3.5 py-1.5 font-bold text-white hover:bg-[#133124]"
+                                >
+                                  View Volunteer List ({ev.registrations.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteRecord("EVENT", ev.id, ev.title)}
+                                  className="rounded-full border border-red-200 px-3.5 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {(data.campaigns ?? []).map((c) => (
+                            <div
+                              key={c.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-4 text-xs"
+                            >
+                              <div>
+                                <p className="text-sm font-bold text-[#133124]">{c.title}</p>
+                                <p className="text-[#1b4332]">Campaign • Status: {c.status}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => deleteRecord("CAMPAIGN", c.id, c.title)}
+                                className="rounded-full border border-red-200 px-3.5 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* All Registered Volunteer Accounts */}
+                <div className="space-y-3">
+                  <h3 className="text-sm font-extrabold text-[#133124]">
+                    All Registered Volunteers ({data.volunteers.length})
+                  </h3>
                 {data.volunteers.map((v) => (
                   <div
                     key={v.id}
@@ -2808,58 +3000,10 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                 ))}
-
-                <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
-                  <h3 className="text-sm font-extrabold text-[#133124]">
-                    Event Volunteer Sign-ups
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[#2d6a4f]">
-                    Volunteers who signed up for specific published events via /volunteer or their dashboard.
-                  </p>
-                  {(() => {
-                    const eventVols = data.events.flatMap((ev) =>
-                      ev.registrations
-                        .filter((r) => r.roleType === "VOLUNTEER")
-                        .map((r) => ({
-                          ...r,
-                          eventTitle: ev.title,
-                          eventDate: ev.startDate,
-                        }))
-                    );
-                    if (eventVols.length === 0) {
-                      return (
-                        <p className="mt-3 text-xs text-[#2d6a4f]">
-                          No event volunteer sign-ups yet.
-                        </p>
-                      );
-                    }
-                    return (
-                      <div className="mt-3 space-y-2">
-                        {eventVols.map((r) => (
-                          <div
-                            key={r.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eef6f0] bg-[#f7fcf8] p-3 text-xs"
-                          >
-                            <div>
-                              <p className="font-bold text-[#133124]">
-                                {r.name} ({r.email})
-                              </p>
-                              <p className="text-[#1b4332]">
-                                Event: <strong>{r.eventTitle}</strong> •{" "}
-                                {new Date(r.eventDate).toLocaleDateString("en-IN")}
-                              </p>
-                            </div>
-                            <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
-                              {r.attendance}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {tab === "womenSafety" && (() => {
               const allCases = data.womenCases ?? [];
@@ -4390,55 +4534,135 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="space-y-4">
-                  {data.events.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="rounded-2xl border border-[#dcece3] bg-white p-4 text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-bold">{ev.title}</p>
-                          <p className="text-[#1b4332]">
-                            {new Date(ev.startDate).toLocaleString("en-IN")} •{" "}
-                            {ev.registrations.length} registrations
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => deleteRecord("EVENT", ev.id, ev.title)}
-                          className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                      {ev.registrations.map((r) => (
-                        <div
-                          key={r.id}
-                          className="mt-2 flex items-center justify-between rounded-xl bg-[#f7fcf8] p-2"
-                        >
-                          <span>
-                            {r.name} ({r.roleType}) — {r.attendance}
-                          </span>
-                          <div className="flex gap-1">
+                  {(() => {
+                    const selectedEvent = selectedEventId
+                      ? data.events.find((ev) => ev.id === selectedEventId) ?? null
+                      : null;
+
+                    if (selectedEvent) {
+                      return (
+                        <div className="rounded-2xl border border-[#dcece3] bg-white p-5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef6f0] pb-3">
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedEventId(null)}
+                                className="mb-2 rounded-full border border-[#1b4332] px-3 py-1 text-[11px] font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                              >
+                                ← Back to All Events
+                              </button>
+                              <h3 className="text-base font-extrabold text-[#133124]">
+                                {selectedEvent.title} — Participants ({selectedEvent.registrations.length})
+                              </h3>
+                              <p className="text-[#2d6a4f]">
+                                {new Date(selectedEvent.startDate).toLocaleString("en-IN")}
+                                {selectedEvent.location ? ` • ${selectedEvent.location}` : ""}
+                              </p>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => markAttendance(r.id, "PRESENT")}
-                              className="rounded-full bg-[#1b4332] px-2.5 py-1 text-[11px] font-bold text-white"
+                              onClick={() => deleteRecord("EVENT", selectedEvent.id, selectedEvent.title)}
+                              className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
                             >
-                              Present
+                              Delete Event
+                            </button>
+                          </div>
+
+                          {selectedEvent.registrations.length === 0 ? (
+                            <p className="mt-4 text-xs text-[#2d6a4f]">
+                              No participants have joined this event yet.
+                            </p>
+                          ) : (
+                            <div className="mt-4 overflow-x-auto">
+                              <table className="w-full min-w-[560px] text-left text-xs">
+                                <thead>
+                                  <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                                    <th className="py-2 pr-3 font-bold">Participant</th>
+                                    <th className="py-2 pr-3 font-bold">Contact</th>
+                                    <th className="py-2 pr-3 font-bold">Role</th>
+                                    <th className="py-2 pr-3 font-bold">Attendance</th>
+                                    <th className="py-2 font-bold">Action</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#eef6f0]">
+                                  {selectedEvent.registrations.map((r) => (
+                                    <tr key={r.id}>
+                                      <td className="py-2.5 pr-3 font-bold text-[#133124]">
+                                        {r.name}
+                                      </td>
+                                      <td className="py-2.5 pr-3">
+                                        <p>{r.email}</p>
+                                        {r.phone && (
+                                          <p className="text-[11px] text-[#2d6a4f]">{r.phone}</p>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 pr-3">{r.roleType}</td>
+                                      <td className="py-2.5 pr-3">
+                                        <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">
+                                          {r.attendance}
+                                        </span>
+                                      </td>
+                                      <td className="py-2.5">
+                                        <div className="flex gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => markAttendance(r.id, "PRESENT")}
+                                            className="rounded-full bg-[#1b4332] px-2.5 py-1 text-[11px] font-bold text-white"
+                                          >
+                                            Present
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => markAttendance(r.id, "ABSENT")}
+                                            className="rounded-full border border-[#dcece3] px-2.5 py-1 text-[11px] font-bold"
+                                          >
+                                            Absent
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return data.events.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="rounded-2xl border border-[#dcece3] bg-white p-4 text-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-bold text-[#133124]">{ev.title}</p>
+                            <p className="text-[#1b4332]">
+                              {new Date(ev.startDate).toLocaleString("en-IN")} •{" "}
+                              {ev.registrations.length} participants
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedEventId(ev.id)}
+                              className="rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#133124]"
+                            >
+                              View Participants ({ev.registrations.length})
                             </button>
                             <button
                               type="button"
-                              onClick={() => markAttendance(r.id, "ABSENT")}
-                              className="rounded-full border border-[#dcece3] px-2.5 py-1 text-[11px] font-bold"
+                              onClick={() => deleteRecord("EVENT", ev.id, ev.title)}
+                              className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
                             >
-                              Absent
+                              Delete
                             </button>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  ))}
+                      </div>
+                    ));
+                  })()}
 
                   {(data.campaigns ?? []).length > 0 && (
                     <div className="space-y-3 pt-2">

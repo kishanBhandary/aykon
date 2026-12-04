@@ -290,6 +290,14 @@ export function Footer() {
             <Link href="/terms-and-conditions" className="hover:text-white">
               {t.footer.terms}
             </Link>
+            <span>|</span>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("aykon:open-cookie-settings"))}
+              className="hover:text-white"
+            >
+              Cookie Settings
+            </button>
           </div>
         </div>
       </div>

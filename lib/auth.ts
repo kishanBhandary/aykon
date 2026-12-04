@@ -49,9 +49,23 @@ export async function getCurrentUser(request?: NextRequest): Promise<AuthUser | 
   } else {
     try {
       const supabase = await createServerSupabaseClient();
-      const { data, error } = await supabase.auth.getUser();
-      if (!error && data.user) {
-        supaUser = data.user;
+      const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims();
+      if (
+        !claimsErr &&
+        claimsData?.claims?.sub &&
+        typeof claimsData.claims.email === "string"
+      ) {
+        supaUser = {
+          id: claimsData.claims.sub,
+          email: claimsData.claims.email,
+          user_metadata:
+            (claimsData.claims.user_metadata as Record<string, unknown> | undefined) ?? {},
+        };
+      } else {
+        const { data, error } = await supabase.auth.getUser();
+        if (!error && data.user) {
+          supaUser = data.user;
+        }
       }
     } catch {
       return null;
