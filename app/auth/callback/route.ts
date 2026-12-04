@@ -14,5 +14,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/auth/login?error=verification_failed`);
+  return NextResponse.redirect(`${origin}/auth/member/login?error=verification_failed`);
 }

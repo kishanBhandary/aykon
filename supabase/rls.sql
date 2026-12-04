@@ -31,6 +31,8 @@ ALTER TABLE "Course" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CourseMaterial" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Announcement" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "LuckyDraw" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "LuckyDrawTicket" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WomenSafetyCase" ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to check if current auth user is ADMIN
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -141,4 +143,15 @@ CREATE POLICY "Users read own enrollments" ON "Enrollment"
 
 -- Audit logs strictly admin
 CREATE POLICY "Admins only for AuditLog" ON "AuditLog"
+  FOR ALL USING (public.is_admin());
+
+-- Lucky Draw Tickets: donors read own tickets, admins read/manage all
+CREATE POLICY "Donors read own lucky draw tickets" ON "LuckyDrawTicket"
+  FOR SELECT USING (
+    EXISTS (SELECT 1 FROM "User" u WHERE u.id = "LuckyDrawTicket"."userId" AND u."supabaseId" = auth.uid()::text)
+    OR public.is_admin()
+  );
+
+-- Women Safety Cases: admins only
+CREATE POLICY "Admins only for WomenSafetyCase" ON "WomenSafetyCase"
   FOR ALL USING (public.is_admin());

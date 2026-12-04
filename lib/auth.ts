@@ -85,17 +85,44 @@ export async function getCurrentUser(request?: NextRequest): Promise<AuthUser | 
         supaUser.user_metadata.fullName.trim().length > 0
           ? supaUser.user_metadata.fullName.trim()
           : supaUser.email.split("@")[0];
+      const phone =
+        typeof supaUser.user_metadata?.phone === "string"
+          ? supaUser.user_metadata.phone
+          : null;
+      const city =
+        typeof supaUser.user_metadata?.city === "string"
+          ? supaUser.user_metadata.city
+          : null;
+      const address =
+        typeof supaUser.user_metadata?.address === "string"
+          ? supaUser.user_metadata.address
+          : null;
+      const pincode =
+        typeof supaUser.user_metadata?.pincode === "string"
+          ? supaUser.user_metadata.pincode
+          : null;
 
       dbUser = await prisma.user.create({
         data: {
           supabaseId: supaUser.id,
           email: supaUser.email.toLowerCase(),
           fullName,
-          phone:
-            typeof supaUser.user_metadata?.phone === "string"
-              ? supaUser.user_metadata.phone
-              : null,
+          phone,
           role: safeInitialRole,
+          ...(safeInitialRole === UserRole.MEMBER && requestedType === "MEMBER"
+            ? {
+                member: {
+                  create: {
+                    memberCode: `AYK-MEM-${supaUser.id.slice(0, 6).toUpperCase()}`,
+                    city,
+                    address,
+                    pincode,
+                    status: "APPROVED",
+                    joinedAt: new Date(),
+                  },
+                },
+              }
+            : {}),
         },
       });
     }

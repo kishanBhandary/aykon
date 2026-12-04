@@ -623,7 +623,7 @@ export function HomeClient({
                 </div>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Link
-                    href="/auth/register?type=MEMBER"
+                    href="/auth/member/login?mode=signup"
                     style={{ color: "#ffffff" }}
                     className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-6 py-3 text-xs font-bold text-white transition hover:bg-[#245940]"
                   >
@@ -666,7 +666,7 @@ export function HomeClient({
                 </div>
                 <div className="relative z-10 mt-8 flex flex-wrap gap-3">
                   <Link
-                    href="/auth/register?type=VOLUNTEER"
+                    href="/auth/volunteer/login?mode=signup"
                     className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-bold text-[#133124] transition hover:bg-[#e9f5ec]"
                   >
                     {pick("Join as a Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ ಸೇರಿ")}
@@ -709,14 +709,14 @@ export function HomeClient({
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href="/auth/register?type=VOLUNTEER"
+                  href="/auth/volunteer/login?mode=signup"
                   className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#133124] transition hover:bg-[#e9f5ec]"
                 >
                   {pick("Join as Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ ಸೇರಿ")}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  href="/auth/register?type=MEMBER"
+                  href="/auth/member/login?mode=signup"
                   style={{ color: "#ffffff" }}
                   className="inline-flex items-center rounded-full border border-white/30 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/10"
                 >

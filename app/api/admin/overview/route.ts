@@ -5,7 +5,7 @@ import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole([UserRole.ADMIN], request);
+    const currentAdmin = await requireRole([UserRole.ADMIN], request);
     if (!isDatabaseConfigured()) {
       return NextResponse.json({ error: "Database not configured" }, { status: 503 });
     }
@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
       pendingMembers,
       pendingVolunteers,
       users,
+      members,
       memberships,
       volunteers,
       donations,
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
       luckyDraws,
       womenCases,
       luckyDrawTickets,
+      donorUsersRaw,
     ] = await Promise.all([
       prisma.member.count(),
       prisma.volunteer.count(),
@@ -44,6 +46,14 @@ export async function GET(request: NextRequest) {
       prisma.membership.count({ where: { status: "PENDING" } }),
       prisma.volunteer.count({ where: { status: "PENDING" } }),
       prisma.user.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
+      prisma.member.findMany({
+        include: {
+          user: { select: { fullName: true, email: true, phone: true, isActive: true } },
+          memberships: { orderBy: { createdAt: "desc" }, take: 1 },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
       prisma.membership.findMany({
         include: { member: { include: { user: { select: { fullName: true, email: true } } } } },
         orderBy: { createdAt: "desc" },
@@ -55,9 +65,13 @@ export async function GET(request: NextRequest) {
         take: 50,
       }),
       prisma.donation.findMany({
-        include: { receipt: true, project: { select: { title: true } } },
+        include: {
+          receipt: true,
+          project: { select: { title: true } },
+          luckyDrawTicket: { select: { ticketNumber: true } },
+        },
         orderBy: { createdAt: "desc" },
-        take: 50,
+        take: 100,
       }),
       prisma.project.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.event.findMany({
@@ -86,9 +100,48 @@ export async function GET(request: NextRequest) {
         orderBy: { issuedAt: "desc" },
         take: 100,
       }),
+      prisma.user.findMany({
+        where: {
+          OR: [{ role: UserRole.MEMBER }, { donations: { some: {} } }],
+        },
+        include: {
+          member: true,
+          luckyDrawTickets: {
+            select: { id: true, ticketNumber: true, status: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
     ]);
 
+    const donorMembers = donorUsersRaw.map((u) => {
+      const userEmail = u.email.toLowerCase();
+      const userDonations = donations.filter(
+        (d) => d.userId === u.id || d.donorEmail.toLowerCase() === userEmail
+      );
+      const totalDonatedInr = userDonations
+        .filter((d) => d.status === "VERIFIED")
+        .reduce((sum, d) => sum + Math.round(d.amountInPaise / 100), 0);
+
+      return {
+        id: u.id,
+        email: u.email,
+        fullName: u.fullName,
+        phone: u.phone,
+        role: u.role,
+        isActive: u.isActive,
+        createdAt: u.createdAt,
+        member: u.member,
+        luckyDrawTickets: u.luckyDrawTickets,
+        totalDonatedInr,
+        donationsCount: userDonations.length,
+        donations: userDonations,
+      };
+    });
+
     return NextResponse.json({
+      currentAdmin,
       stats: {
         totalMembers,
         totalVolunteers,
@@ -99,6 +152,7 @@ export async function GET(request: NextRequest) {
         pendingApplications: pendingMembers + pendingVolunteers,
       },
       users,
+      members,
       memberships,
       volunteers,
       donations,
@@ -111,6 +165,7 @@ export async function GET(request: NextRequest) {
       luckyDraws,
       womenCases,
       luckyDrawTickets,
+      donorMembers,
     });
   } catch (err) {
     if (err instanceof AuthError) {

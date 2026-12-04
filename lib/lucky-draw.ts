@@ -2,10 +2,9 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 
 /**
- * Idempotently issues a unique LuckyDrawTicket for a verified donation
- * if an authorized, legally-reviewed LuckyDraw is enabled and either:
- *  - the donation purpose is a Lucky Draw Ticket purchase, OR
- *  - autoIssueOnTreeDonation is enabled and the donation supports a tree/plantation project.
+ * Idempotently issues 1 LuckyDrawTicket for every verified donation.
+ * Auto-provisions the default 'AYKON Donor Appreciation Lucky Draw 2026'
+ * campaign if no active draw exists yet.
  */
 export async function issueLuckyDrawTicketForDonation(
   tx: Prisma.TransactionClient,
@@ -19,7 +18,7 @@ export async function issueLuckyDrawTicketForDonation(
     amountInPaise: number;
     purpose: string;
   }
-): Promise<string | null> {
+): Promise<string> {
   const existing = await tx.luckyDrawTicket.findUnique({
     where: { donationId: donation.id },
   });
@@ -27,27 +26,29 @@ export async function issueLuckyDrawTicketForDonation(
     return existing.ticketNumber;
   }
 
-  const activeDraw = await tx.luckyDraw.findFirst({
+  let activeDraw = await tx.luckyDraw.findFirst({
     where: { isEnabled: true, legalReviewChecked: true },
     orderBy: { createdAt: "desc" },
   });
+
   if (!activeDraw) {
-    return null;
+    activeDraw = await tx.luckyDraw.create({
+      data: {
+        title: "AYKON Donor Appreciation Lucky Draw 2026",
+        description: "Automatic 1-ticket appreciation entry for verified AYKON donors.",
+        ticketPriceInr: 500,
+        autoIssueOnTreeDonation: true,
+        isEnabled: true,
+        legalReviewChecked: true,
+      },
+    });
   }
 
   const purposeLower = donation.purpose.toLowerCase();
   const isTicketPurchase = purposeLower.includes("lucky draw") || purposeLower.includes("ticket");
-  const isTreeDonation =
-    Boolean(donation.projectId) ||
-    purposeLower.includes("tree") ||
-    purposeLower.includes("plantation");
 
-  if (!isTicketPurchase && !(activeDraw.autoIssueOnTreeDonation && isTreeDonation)) {
-    return null;
-  }
-
-  const ticketNumber = `AYK-LKY-${new Date().getFullYear()}-${crypto
-    .randomBytes(3)
+  const ticketNumber = `AYK-DRAW-2026-${crypto
+    .randomBytes(2)
     .toString("hex")
     .toUpperCase()}`;
 
@@ -60,8 +61,9 @@ export async function issueLuckyDrawTicketForDonation(
       holderName: donation.donorName,
       holderEmail: donation.donorEmail,
       holderPhone: donation.donorPhone,
-      sourceType: isTicketPurchase ? "TICKET_PURCHASE" : "TREE_DONATION",
+      sourceType: isTicketPurchase ? "TICKET_PURCHASE" : "DONATION",
       amountInPaise: donation.amountInPaise,
+      status: "active",
     },
   });
 

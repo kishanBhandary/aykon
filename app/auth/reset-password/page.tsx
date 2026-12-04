@@ -25,7 +25,7 @@ export default function ResetPasswordPage() {
     if (err) {
       setError(err.message);
     } else {
-      router.push("/auth/login");
+      router.push("/auth/member/login");
     }
   }
 

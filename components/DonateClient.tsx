@@ -74,7 +74,7 @@ export function DonateClient({
       }
 
       if (!window.Razorpay) {
-        setError("Razorpay checkout script failed to load. Please refresh and try again.");
+        setError("Payment checkout failed to load. Please refresh and try again.");
         setLoading(false);
         return;
       }
@@ -154,14 +154,6 @@ export function DonateClient({
                 <strong className="text-[#133124]">{verifiedReceipt.receiptNumber}</strong>
                 <br />
                 Reference: <strong>{verifiedReceipt.referenceCode}</strong>
-                {verifiedReceipt.ticketNumber && (
-                  <>
-                    <br />
-                    <span className="mt-2 inline-block rounded-xl bg-[#e9f5ec] px-3 py-1 font-mono text-xs font-extrabold text-[#1b4332]">
-                      Lucky Draw Ticket: {verifiedReceipt.ticketNumber}
-                    </span>
-                  </>
-                )}
               </p>
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 {verifiedReceipt.receiptId && (
@@ -335,11 +327,11 @@ export function DonateClient({
           <div className="rounded-3xl border border-[#dcece3] bg-[#f7fcf8] p-6">
             <ShieldCheck className="h-8 w-8 text-[#1b4332]" />
             <h3 className="mt-3 text-lg font-bold text-[#133124]">
-              Server-Verified Razorpay Checkout
+              Secure Server-Verified Checkout
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#133124]">
-              Every transaction is verified on the server using HMAC-SHA256 payment signatures and
-              idempotent webhooks before an official PDF receipt is generated.
+              Every transaction is verified on the server before an official PDF receipt is
+              generated for your records.
             </p>
             <p className="mt-3 border-t border-[#dcece3] pt-3 text-xs text-[#1b4332]">
               <strong>Compliance Note:</strong> Registered Trust (Reg. No: MGT-4-00268-2026-27,

@@ -10,9 +10,9 @@ export default function TermsPage() {
       <div className="prose max-w-3xl space-y-5 text-sm leading-relaxed text-[#133124]">
         <h2 className="text-xl font-bold text-[#133124]">1. Donations &amp; Receipts</h2>
         <p>
-          All online contributions are processed via Razorpay and verified server-side before an
-          official receipt is issued. Donations are utilized toward approved foundation initiatives
-          and operational trust objectives.
+          All online contributions are processed through our authorized payment gateway and verified
+          server-side before an official receipt is issued. Donations are utilized toward approved
+          foundation initiatives and operational trust objectives.
         </p>
         <h2 className="text-xl font-bold text-[#133124]">2. Membership &amp; Volunteering</h2>
         <p>

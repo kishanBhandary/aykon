@@ -212,11 +212,13 @@ model Donation {
   donorEmail     String
   donorPhone     String?
   donorPan       String?
-  amountInPaise  Int
-  currency       String         @default("INR")
-  purpose        String         @default("General Fund")
-  status         DonationStatus @default(PENDING)
-  referenceCode  String         @unique
+  amountInPaise   Int
+  currency        String           @default("INR")
+  purpose         String           @default("General Fund")
+  paymentType     String           @default("Online")
+  transactionId   String?
+  status          DonationStatus   @default(PENDING)
+  referenceCode   String           @unique
   isAnonymous    Boolean        @default(false)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -423,6 +425,7 @@ model LuckyDrawTicket {
   holderPhone   String?
   sourceType    String   @default("TREE_DONATION")
   amountInPaise Int
+  status        String   @default("active")
   isWinner      Boolean  @default(false)
   issuedAt      DateTime @default(now())
 

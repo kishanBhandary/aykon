@@ -2,9 +2,17 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PageShell } from "@/components/PageShell";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { Award, Bell, CalendarCheck, LogOut, Sprout, UserCheck } from "lucide-react";
+import {
+  Award,
+  Bell,
+  CalendarCheck,
+  LogOut,
+  Menu,
+  Sprout,
+  UserCheck,
+  X,
+} from "lucide-react";
 
 type VolunteerPayload = {
   user: {
@@ -54,10 +62,14 @@ type VolunteerPayload = {
   }>;
 };
 
+type VolunteerTab = "profile" | "opportunities" | "attendance" | "certificates";
+
 export default function VolunteerDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<VolunteerPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<VolunteerTab>("profile");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [skillsText, setSkillsText] = useState("Tree Plantation, Community Outreach");
   const [city, setCity] = useState("");
   const [availability, setAvailability] = useState("Weekends");
@@ -68,7 +80,7 @@ export default function VolunteerDashboardPage() {
     setLoading(true);
     const res = await fetch("/api/volunteer");
     if (res.status === 401) {
-      router.push("/auth/login?next=/volunteer/dashboard");
+      router.push("/auth/volunteer/login");
       return;
     }
     if (res.status === 403) {
@@ -99,17 +111,24 @@ export default function VolunteerDashboardPage() {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+
     const res = await fetch("/api/volunteer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ skills, city, availability, bio }),
+      body: JSON.stringify({
+        skills,
+        availability,
+        interests: skills,
+        city,
+        bio,
+      }),
     });
     const json = await res.json();
     if (res.ok) {
-      setMsg("Volunteer profile saved and submitted for review.");
+      setMsg("Volunteer profile saved.");
       await loadDashboard();
     } else {
-      setMsg(json.error || "Failed to save profile");
+      setMsg(json.error || "Unable to save profile");
     }
   }
 
@@ -137,227 +156,355 @@ export default function VolunteerDashboardPage() {
       const supabase = createClient();
       await supabase.auth.signOut();
     }
-    router.push("/");
+    router.push("/auth/volunteer/login");
   }
 
-  return (
-    <PageShell
-      badge="Volunteer Portal"
-      title={data ? `Volunteer Dashboard — ${data.user.fullName}` : "Volunteer Dashboard"}
-      subtitle="Track your approval status, volunteering opportunities, attendance, and certificates."
-    >
-      {loading ? (
-        <p className="text-sm text-[#1b4332]">Loading volunteer dashboard...</p>
-      ) : !data ? (
-        <p className="text-sm text-red-600">Unable to load volunteer dashboard.</p>
-      ) : (
-        <div className="space-y-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-full bg-[#e9f5ec] px-4 py-1.5 text-xs font-bold text-[#1b4332]">
-                Status: {data.volunteer?.status || "PROFILE INCOMPLETE"}
-              </span>
-              {data.volunteer && (
-                <span className="rounded-full border border-[#dcece3] px-4 py-1.5 text-xs font-bold text-[#133124]">
-                  Code: {data.volunteer.volunteerCode} • {data.volunteer.totalHours} hrs
-                </span>
-              )}
-            </div>
+  const navItems: Array<{
+    id: VolunteerTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: "profile", label: "Profile & Application", icon: UserCheck },
+    { id: "opportunities", label: "Upcoming Drives", icon: Sprout },
+    { id: "attendance", label: "Participation & Hours", icon: CalendarCheck },
+    { id: "certificates", label: "Certificates & Alerts", icon: Award },
+  ];
+
+  const activeLabel = navItems.find((n) => n.id === tab)?.label || "Volunteer Dashboard";
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between bg-white px-3 py-5">
+      <div className="space-y-5 overflow-y-auto">
+        <div className="flex items-center justify-between px-2">
+          <img
+            src="/logo.png"
+            alt="AYKON Foundation Trust (R)"
+            className="mx-auto h-24 w-auto object-contain"
+          />
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="rounded-lg p-1.5 text-[#1b4332] lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <nav className="space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  setMsg(null);
+                  setSidebarOpen(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                  isActive
+                    ? "border-l-4 border-[#1b4332] bg-[#e9f5ec] font-bold text-[#133124]"
+                    : "text-[#1b4332] hover:bg-[#f7fcf8]"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[#e8ece7] pt-4">
+          <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#40916c]">
+            Volunteer Account
+          </p>
+          <div className="mt-2 space-y-1">
+            {data && (
+              <div className="px-3 py-1.5 text-xs">
+                <p className="font-bold text-[#133124]">{data.user.fullName}</p>
+                <p className="truncate text-[11px] text-[#1b4332]">{data.user.email}</p>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#dcece3] px-4 py-2 text-xs font-bold text-[#133124]"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#1b4332] transition hover:bg-[#f7fcf8]"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>Sign Out</span>
             </button>
           </div>
+        </div>
+      </div>
 
-          {data.volunteer?.adminRemarks && (
-            <div className="rounded-2xl border border-[#c6e5d3] bg-[#f7fcf8] p-4 text-xs font-medium text-[#133124]">
+      <div className="mt-4 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-3.5 text-xs">
+        <div className="flex items-center justify-between py-1">
+          <span className="text-[#1b4332]">Volunteer Code</span>
+          <span className="font-mono font-bold text-[#133124]">
+            {data?.volunteer?.volunteerCode || "—"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between border-t border-[#e5f0e8] py-1">
+          <span className="text-[#1b4332]">Verified Hours</span>
+          <span className="font-bold text-[#133124]">{data?.volunteer?.totalHours ?? 0} hrs</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#f7fcf8] text-[#133124]">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-[#dcece3] bg-white lg:block">
+        {sidebarContent}
+      </aside>
+
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="w-64 border-r border-[#dcece3] bg-white shadow-xl">{sidebarContent}</div>
+          <div
+            className="flex-1 bg-black/40"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#dcece3] bg-white px-4 py-3 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="rounded-xl border border-[#dcece3] p-2 text-[#1b4332]"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <p className="text-sm font-extrabold text-[#133124]">AYKON Volunteer Portal</p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-full border border-[#dcece3] px-3 py-1 text-xs font-bold text-[#1b4332]"
+          >
+            Sign Out
+          </button>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 p-5 sm:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#40916c]">
+                AYKON FOUNDATION TRUST (R) • VOLUNTEER PORTAL
+              </p>
+              <h1 className="text-2xl font-extrabold text-[#133124]">{activeLabel}</h1>
+            </div>
+            {data && (
+              <span className="rounded-full bg-[#e9f5ec] px-4 py-1.5 text-xs font-bold text-[#1b4332]">
+                Status: {data.volunteer?.status || "PROFILE INCOMPLETE"}
+              </span>
+            )}
+          </div>
+
+          {data?.volunteer?.adminRemarks && (
+            <div className="mb-4 rounded-2xl border border-[#c6e5d3] bg-white p-4 text-xs font-medium text-[#133124]">
               <strong>Admin Feedback:</strong> {data.volunteer.adminRemarks}
             </div>
           )}
 
           {msg && (
-            <p className="rounded-xl bg-[#e9f5ec] px-4 py-2.5 text-xs font-bold text-[#1b4332]">
+            <p className="mb-4 rounded-xl bg-[#e9f5ec] px-4 py-2.5 text-xs font-bold text-[#1b4332]">
               {msg}
             </p>
           )}
 
-          <div className="grid gap-8 lg:grid-cols-2">
-            {/* Volunteer Profile Form */}
-            <form
-              onSubmit={saveProfile}
-              className="space-y-4 rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm"
-            >
-              <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
-                <UserCheck className="h-5 w-5 text-[#1b4332]" />
-                Volunteer Profile &amp; Application
-              </h2>
-              <div>
-                <label className="text-xs font-bold text-[#1b4332]">
-                  Skills (comma-separated) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={skillsText}
-                  onChange={(e) => setSkillsText(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs font-bold text-[#1b4332]">City *</label>
-                  <input
-                    type="text"
-                    required
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-[#1b4332]">Availability *</label>
-                  <input
-                    type="text"
-                    required
-                    value={availability}
-                    onChange={(e) => setAvailability(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-[#1b4332]">Short Bio / Motivation</label>
-                <textarea
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                className="rounded-full bg-[#1b4332] px-6 py-2.5 text-xs font-bold text-white"
-              >
-                Save Volunteer Profile
-              </button>
-            </form>
-
-            {/* Certificate & Notifications */}
-            <div className="space-y-6">
-              <div className="rounded-3xl border border-[#dcece3] bg-[#f7fcf8] p-6">
-                <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
-                  <Award className="h-5 w-5 text-[#40916c]" />
-                  Volunteer Certificate
-                </h2>
-                {data.volunteer?.certificateReady && data.volunteer.certificateCode ? (
-                  <div className="mt-3 space-y-3">
-                    <p className="text-xs text-[#133124]">
-                      Certificate ID: <strong>{data.volunteer.certificateCode}</strong>
-                    </p>
-                    <a
-                      href="/api/volunteer/certificate/pdf"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-bold text-white"
-                    >
-                      Download Certificate PDF
-                    </a>
+          {loading ? (
+            <div className="rounded-2xl border border-[#dcece3] bg-white p-8 text-sm text-[#1b4332]">
+              Loading volunteer dashboard...
+            </div>
+          ) : !data ? (
+            <div className="rounded-2xl border border-[#dcece3] bg-white p-8 text-sm text-red-600">
+              Unable to load volunteer dashboard.
+            </div>
+          ) : (
+            <div>
+              {tab === "profile" && (
+                <form
+                  onSubmit={saveProfile}
+                  className="max-w-2xl space-y-4 rounded-3xl border border-[#dcece3] bg-white p-6 shadow-sm"
+                >
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
+                    <UserCheck className="h-5 w-5 text-[#1b4332]" />
+                    Volunteer Profile &amp; Application
+                  </h2>
+                  <div>
+                    <label className="text-xs font-bold text-[#1b4332]">
+                      Skills (comma-separated) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={skillsText}
+                      onChange={(e) => setSkillsText(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
+                    />
                   </div>
-                ) : (
-                  <p className="mt-2 text-xs text-[#1b4332]">
-                    Your certificate will become downloadable here once approved and issued by
-                    administration.
-                  </p>
-                )}
-              </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs font-bold text-[#1b4332]">City *</label>
+                      <input
+                        type="text"
+                        required
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-[#1b4332]">Availability *</label>
+                      <input
+                        type="text"
+                        required
+                        value={availability}
+                        onChange={(e) => setAvailability(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#1b4332]">Short Bio / Motivation</label>
+                    <textarea
+                      rows={3}
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-full bg-[#1b4332] px-6 py-2.5 text-xs font-bold text-white"
+                  >
+                    Save Volunteer Profile
+                  </button>
+                </form>
+              )}
 
-              <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
-                <h3 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
-                  <Bell className="h-5 w-5 text-[#1b4332]" />
-                  Volunteer Notifications
-                </h3>
-                <div className="mt-3 space-y-2.5">
-                  {data.notifications.length === 0 ? (
-                    <p className="text-xs text-[#1b4332]">No notifications yet.</p>
-                  ) : (
-                    data.notifications.map((n) => (
-                      <div key={n.id} className="rounded-xl bg-[#f7fcf8] p-3 text-xs">
-                        <p className="font-bold text-[#133124]">{n.title}</p>
-                        <p className="mt-0.5 text-[#133124]">{n.message}</p>
-                      </div>
-                    ))
-                  )}
+              {tab === "opportunities" && (
+                <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
+                    <Sprout className="h-5 w-5 text-[#1b4332]" />
+                    Volunteering Opportunities
+                  </h2>
+                  <div className="mt-4 space-y-3">
+                    {data.upcomingEvents.length === 0 ? (
+                      <p className="text-xs text-[#1b4332]">No upcoming events available.</p>
+                    ) : (
+                      data.upcomingEvents.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-[#e9f5ec] p-4"
+                        >
+                          <div>
+                            <p className="text-sm font-bold text-[#133124]">{ev.title}</p>
+                            <p className="text-xs text-[#1b4332]">
+                              {new Date(ev.startDate).toLocaleDateString("en-IN")} • {ev.location}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => joinEvent(ev.id)}
+                            className="shrink-0 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
+                          >
+                            Join
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
-            </div>
-          </div>
+              )}
 
-          {/* Opportunities & Attendance */}
-          <div className="grid gap-8 lg:grid-cols-2">
-            <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
-                <Sprout className="h-5 w-5 text-[#1b4332]" />
-                Volunteering Opportunities
-              </h2>
-              <div className="mt-4 space-y-3">
-                {data.upcomingEvents.length === 0 ? (
-                  <p className="text-xs text-[#1b4332]">No upcoming events available.</p>
-                ) : (
-                  data.upcomingEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#e9f5ec] p-4"
-                    >
-                      <div>
-                        <p className="text-sm font-bold text-[#133124]">{ev.title}</p>
-                        <p className="text-xs text-[#1b4332]">
-                          {new Date(ev.startDate).toLocaleDateString("en-IN")} • {ev.location}
+              {tab === "attendance" && (
+                <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
+                    <CalendarCheck className="h-5 w-5 text-[#1b4332]" />
+                    Participation &amp; Attendance
+                  </h2>
+                  <div className="mt-4 space-y-3">
+                    {data.participations.length === 0 ? (
+                      <p className="text-xs text-[#1b4332]">No event participation recorded yet.</p>
+                    ) : (
+                      data.participations.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center justify-between rounded-2xl border border-[#e9f5ec] p-4 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold text-[#133124]">{p.event.title}</p>
+                            <p className="text-[#1b4332]">{p.event.location}</p>
+                          </div>
+                          <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
+                            {p.attendance}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {tab === "certificates" && (
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
+                    <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
+                      <Award className="h-5 w-5 text-[#40916c]" />
+                      Volunteer Certificate
+                    </h2>
+                    {data.volunteer?.certificateReady && data.volunteer.certificateCode ? (
+                      <div className="mt-4 space-y-3">
+                        <p className="text-xs text-[#133124]">
+                          Certificate ID: <strong>{data.volunteer.certificateCode}</strong>
                         </p>
+                        <a
+                          href="/api/volunteer/certificate/pdf"
+                          className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-bold text-white"
+                        >
+                          Download Volunteer Certificate PDF
+                        </a>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => joinEvent(ev.id)}
-                        className="shrink-0 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
-                      >
-                        Join
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+                    ) : (
+                      <p className="mt-3 text-xs text-[#1b4332]">
+                        Your downloadable PDF certificate will unlock once an administrator approves
+                        your volunteer hours.
+                      </p>
+                    )}
+                  </div>
 
-            <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-[#133124]">
-                <CalendarCheck className="h-5 w-5 text-[#1b4332]" />
-                Participation &amp; Attendance
-              </h2>
-              <div className="mt-4 space-y-3">
-                {data.participations.length === 0 ? (
-                  <p className="text-xs text-[#1b4332]">No event participation recorded yet.</p>
-                ) : (
-                  data.participations.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex items-center justify-between rounded-2xl border border-[#e9f5ec] p-4 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-[#133124]">{p.event.title}</p>
-                        <p className="text-[#1b4332]">{p.event.location}</p>
-                      </div>
-                      <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
-                        {p.attendance}
-                      </span>
+                  <div className="rounded-3xl border border-[#dcece3] bg-white p-6">
+                    <h3 className="flex items-center gap-2 text-base font-bold text-[#133124]">
+                      <Bell className="h-4 w-4 text-[#1b4332]" />
+                      Notifications
+                    </h3>
+                    <div className="mt-3 space-y-2.5">
+                      {data.notifications.length === 0 ? (
+                        <p className="text-xs text-[#1b4332]">No notifications yet.</p>
+                      ) : (
+                        data.notifications.map((n) => (
+                          <div key={n.id} className="rounded-xl bg-[#f7fcf8] p-3 text-xs">
+                            <p className="font-bold text-[#133124]">{n.title}</p>
+                            <p className="mt-0.5 text-[#133124]">{n.message}</p>
+                          </div>
+                        ))
+                      )}
                     </div>
-                  ))
-                )}
-              </div>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
-      )}
-    </PageShell>
+          )}
+        </main>
+      </div>
+    </div>
   );
 }

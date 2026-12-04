@@ -66,7 +66,6 @@ export function Navbar() {
         { label: t.nav.becomeMember, href: "/membership" },
         { label: t.nav.volunteerWithUs, href: "/volunteer" },
         { label: t.nav.eventsCampaigns, href: "/events" },
-        { label: t.nav.luckyDrawTickets, href: "/lucky-draw" },
         { label: t.nav.becomePartner, href: "/partners" },
       ],
     },
@@ -210,7 +209,7 @@ export function Navbar() {
                     className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-[#dcece3] bg-white p-2 shadow-xl"
                   >
                     <Link
-                      href="/member"
+                      href="/auth/member/login"
                       onClick={() => setLoginDropdownOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1b4332] hover:bg-[#f4f9f4]"
                     >
@@ -218,29 +217,12 @@ export function Navbar() {
                       {t.nav.memberLogin}
                     </Link>
                     <Link
-                      href="/volunteer/dashboard"
+                      href="/auth/volunteer/login"
                       onClick={() => setLoginDropdownOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1b4332] hover:bg-[#f4f9f4]"
                     >
                       <Sprout className="h-4 w-4 text-[#40916c]" />
                       {t.nav.volunteerLogin}
-                    </Link>
-                    <div className="my-1 border-t border-[#e9f5ec]" />
-                    <Link
-                      href="/auth/login"
-                      onClick={() => setLoginDropdownOpen(false)}
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#3f6b56] hover:bg-[#f4f9f4]"
-                    >
-                      <ShieldCheck className="h-4 w-4" />
-                      {t.nav.signIn}
-                    </Link>
-                    <Link
-                      href="/auth/register"
-                      onClick={() => setLoginDropdownOpen(false)}
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#3f6b56] hover:bg-[#f4f9f4]"
-                    >
-                      <UserPlus className="h-4 w-4" />
-                      {t.nav.register}
                     </Link>
                   </motion.div>
                 )}
@@ -381,14 +363,14 @@ export function Navbar() {
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <Link
-                    href="/member"
+                    href="/auth/member/login"
                     onClick={() => setMobileOpen(false)}
                     className="rounded-xl border border-[#dcece3] bg-white px-3 py-2.5 text-center text-xs font-bold text-[#1b4332]"
                   >
                     {t.nav.memberLogin}
                   </Link>
                   <Link
-                    href="/volunteer/dashboard"
+                    href="/auth/volunteer/login"
                     onClick={() => setMobileOpen(false)}
                     className="rounded-xl border border-[#dcece3] bg-white px-3 py-2.5 text-center text-xs font-bold text-[#1b4332]"
                   >

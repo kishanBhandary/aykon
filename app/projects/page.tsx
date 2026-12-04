@@ -12,10 +12,10 @@ async function ProjectsList() {
     return (
       <div className="rounded-3xl border border-[#dcece3] bg-[#f7fcf8] p-8 text-center">
         <TreePine className="mx-auto h-10 w-10 text-[#1b4332]" />
-        <h2 className="mt-3 text-xl font-bold text-[#133124]">Database Connection Required</h2>
+        <h2 className="mt-3 text-xl font-bold text-[#133124]">Projects Updating Soon</h2>
         <p className="mt-2 text-sm text-[#133124]">
-          Approved tree plantation and environmental projects created in the Admin Dashboard will
-          appear here automatically once PostgreSQL is connected.
+          Verified tree plantation and environmental conservation initiatives by AYKON Foundation
+          Trust (R) will appear here shortly.
         </p>
       </div>
     );
@@ -37,10 +37,10 @@ async function ProjectsList() {
     return (
       <div className="rounded-3xl border border-[#dcece3] bg-[#f7fcf8] p-8 text-center">
         <Sprout className="mx-auto h-10 w-10 text-[#1b4332]" />
-        <h2 className="mt-3 text-xl font-bold text-[#133124]">No Approved Projects Published Yet</h2>
+        <h2 className="mt-3 text-xl font-bold text-[#133124]">Upcoming Plantation Projects</h2>
         <p className="mt-2 text-sm text-[#133124]">
-          Administrators can publish verified tree plantation and environmental projects from the
-          Admin Dashboard.
+          Our upcoming verified tree plantation and environmental initiatives will be published here
+          soon.
         </p>
       </div>
     );

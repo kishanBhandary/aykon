@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
                 user_metadata: {
                   fullName: parsed.data.donorName,
                   phone: parsed.data.donorPhone || "",
-                  accountType: "MEMBER",
+                  accountType: "DONOR",
                 },
               });
               if (createdAuth?.user?.id) {
@@ -98,7 +98,6 @@ export async function POST(request: NextRequest) {
               // Supabase service role key optional; DB record still created cleanly
             }
 
-            const memberCode = `AYK-MEM-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
             existingUser = await prisma.user.create({
               data: {
                 supabaseId,
@@ -106,13 +105,6 @@ export async function POST(request: NextRequest) {
                 fullName: parsed.data.donorName,
                 phone: parsed.data.donorPhone || null,
                 role: "MEMBER",
-                member: {
-                  create: {
-                    memberCode,
-                    status: "APPROVED",
-                    joinedAt: new Date(),
-                  },
-                },
               },
             });
             accountCreated = true;
@@ -132,6 +124,7 @@ export async function POST(request: NextRequest) {
             amountInPaise,
             currency: "INR",
             purpose: parsed.data.purpose,
+            paymentType: parsed.data.paymentType || "Online",
             referenceCode,
             isAnonymous: parsed.data.isAnonymous,
             status: "PENDING",

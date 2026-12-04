@@ -38,6 +38,7 @@ export const createDonationOrderSchema = z.object({
   amountInr: z.number().int().min(1, "Minimum donation is INR 1 (100 paise)").max(10_000_000),
   projectId: z.string().cuid().optional().nullable(),
   purpose: z.string().trim().min(2).max(120).default("General Fund"),
+  paymentType: z.enum(["Online", "UPI", "Bank Transfer", "Cash"]).optional().default("Online"),
   isAnonymous: z.boolean().optional().default(false),
 });
 

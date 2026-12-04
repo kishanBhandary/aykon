@@ -47,7 +47,7 @@ export default function MembershipPage() {
                 <p className="mt-2 text-sm leading-relaxed text-[#133124]">{tier.desc}</p>
               </div>
               <Link
-                href="/auth/register?type=MEMBER"
+                href="/auth/member/login?mode=signup"
                 className="mt-6 inline-flex items-center justify-center rounded-full bg-[#1b4332] px-4 py-2.5 text-xs font-bold text-white"
               >
                 Apply Now
@@ -98,7 +98,7 @@ export default function MembershipPage() {
           </div>
           <div className="flex gap-3">
             <Link
-              href="/auth/register?type=MEMBER"
+              href="/auth/member/login?mode=signup"
               className="rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#1b4332]"
             >
               Register &amp; Apply

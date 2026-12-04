@@ -19,11 +19,20 @@ import {
   ShieldCheck,
   Ticket,
   TreePine,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
 
 type AdminOverview = {
+  currentAdmin?: {
+    id: string;
+    email: string;
+    fullName: string;
+    phone: string | null;
+    role: "ADMIN" | "MEMBER" | "VOLUNTEER";
+    isActive: boolean;
+  };
   stats: {
     totalMembers: number;
     totalVolunteers: number;
@@ -39,6 +48,31 @@ type AdminOverview = {
     fullName: string;
     role: "ADMIN" | "MEMBER" | "VOLUNTEER";
     isActive: boolean;
+  }>;
+  members: Array<{
+    id: string;
+    userId: string;
+    memberCode: string;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    occupation: string | null;
+    status: string;
+    joinedAt: string | null;
+    createdAt: string;
+    user: {
+      fullName: string;
+      email: string;
+      phone: string | null;
+      isActive: boolean;
+    };
+    memberships: Array<{
+      id: string;
+      tier: string;
+      status: string;
+      cardNumber: string | null;
+    }>;
   }>;
   memberships: Array<{
     id: string;
@@ -60,12 +94,17 @@ type AdminOverview = {
     id: string;
     donorName: string;
     donorEmail: string;
+    donorPhone: string | null;
     amountInPaise: number;
     purpose: string;
+    paymentType: string;
+    transactionId: string | null;
     status: string;
     referenceCode: string;
     createdAt: string;
     receipt: { id: string; receiptNumber: string } | null;
+    project: { title: string } | null;
+    luckyDrawTicket: { ticketNumber: string } | null;
   }>;
   projects: Array<{
     id: string;
@@ -140,12 +179,41 @@ type AdminOverview = {
     luckyDraw: { title: string };
     donation: { referenceCode: string } | null;
   }>;
+  donorMembers: Array<{
+    id: string;
+    email: string;
+    fullName: string;
+    phone: string | null;
+    role: string;
+    isActive: boolean;
+    createdAt: string;
+    member: {
+      id: string;
+      memberCode: string;
+      address: string | null;
+      city: string | null;
+      state: string | null;
+      pincode: string | null;
+      occupation: string | null;
+      status: string;
+      joinedAt: string | null;
+    } | null;
+    luckyDrawTickets: Array<{
+      id: string;
+      ticketNumber: string;
+      status: string;
+    }>;
+    totalDonatedInr: number;
+    donationsCount: number;
+    donations: AdminOverview["donations"];
+  }>;
 };
 
 type AdminTab =
   | "overview"
   | "users"
   | "memberships"
+  | "donors"
   | "volunteers"
   | "womenSafety"
   | "donations"
@@ -164,6 +232,41 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState<AdminTab>("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [donorSearch, setDonorSearch] = useState("");
+  const [selectedDonorId, setSelectedDonorId] = useState<string | null>(null);
+
+  // Manual Member form state
+  const [showAddMember, setShowAddMember] = useState(false);
+  const [mFullName, setMFullName] = useState("");
+  const [mEmail, setMEmail] = useState("");
+  const [mPhone, setMPhone] = useState("");
+  const [mCity, setMCity] = useState("");
+  const [mState, setMState] = useState("");
+  const [mPincode, setMPincode] = useState("");
+  const [mAddress, setMAddress] = useState("");
+  const [mOccupation, setMOccupation] = useState("");
+  const [mTier, setMTier] = useState<"STUDENT" | "ANNUAL" | "LIFETIME" | "PATRON">("ANNUAL");
+  const [mAmountInr, setMAmountInr] = useState(50000);
+  const [mPaymentType, setMPaymentType] = useState<
+    "Cash in Hand" | "Online" | "UPI" | "Bank Transfer"
+  >("Cash in Hand");
+  const [mTransactionId, setMTransactionId] = useState("");
+  const [savingMember, setSavingMember] = useState(false);
+
+  // Manual Donation form state
+  const [showAddDonation, setShowAddDonation] = useState(false);
+  const [dDonorName, setDDonorName] = useState("");
+  const [dDonorEmail, setDDonorEmail] = useState("");
+  const [dDonorPhone, setDDonorPhone] = useState("");
+  const [dAmountInr, setDAmountInr] = useState(1000);
+  const [dPurpose, setDPurpose] = useState("Tree Plantation");
+  const [dProjectId, setDProjectId] = useState("");
+  const [dPaymentType, setDPaymentType] = useState<
+    "Cash in Hand" | "Online" | "UPI" | "Bank Transfer"
+  >("Cash in Hand");
+  const [dTransactionId, setDTransactionId] = useState("");
+  const [savingDonation, setSavingDonation] = useState(false);
 
   // Forms state
   const [projTitle, setProjTitle] = useState("");
@@ -199,6 +302,10 @@ export default function AdminDashboardPage() {
   const [drawDesc, setDrawDesc] = useState("");
   const [drawLegalChecked, setDrawLegalChecked] = useState(false);
   const [drawAutoTree, setDrawAutoTree] = useState(true);
+
+  const [donSearch, setDonSearch] = useState("");
+  const [donPaymentFilter, setDonPaymentFilter] = useState("ALL");
+  const [donStatusFilter, setDonStatusFilter] = useState("ALL");
 
   async function loadOverview() {
     setLoading(true);
@@ -432,6 +539,104 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function verifyDonationAndIssueTicket(donationId: string) {
+    const res = await fetch("/api/admin/donations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ donationId }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setMsg(`Donation verified (${json.receiptNumber}).`);
+      await loadOverview();
+    } else {
+      setMsg(json.error || "Failed to verify donation");
+    }
+  }
+
+  async function handleAddManualMember(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingMember(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/members", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: mFullName,
+          email: mEmail,
+          phone: mPhone,
+          city: mCity,
+          state: mState || undefined,
+          pincode: mPincode || undefined,
+          address: mAddress || undefined,
+          occupation: mOccupation || undefined,
+          tier: mTier,
+          amountInr: Number(mAmountInr),
+          paymentType: mPaymentType,
+          transactionId: mTransactionId || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setMsg(
+          `Member added (${json.memberCode}) • Card: ${json.cardNumber} • Receipt: ${json.receiptNumber}`
+        );
+        setShowAddMember(false);
+        setMFullName("");
+        setMEmail("");
+        setMPhone("");
+        setMCity("");
+        setMState("");
+        setMPincode("");
+        setMAddress("");
+        setMOccupation("");
+        setMTransactionId("");
+        await loadOverview();
+      } else {
+        setMsg(json.error || "Failed to add member");
+      }
+    } finally {
+      setSavingMember(false);
+    }
+  }
+
+  async function handleAddManualDonation(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingDonation(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/donations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          donorName: dDonorName,
+          donorEmail: dDonorEmail,
+          donorPhone: dDonorPhone || undefined,
+          amountInr: Number(dAmountInr),
+          purpose: dPurpose,
+          projectId: dProjectId || undefined,
+          paymentType: dPaymentType,
+          transactionId: dTransactionId || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setMsg(`Donation recorded (${json.receiptNumber}) via ${dPaymentType}.`);
+        setShowAddDonation(false);
+        setDDonorName("");
+        setDDonorEmail("");
+        setDDonorPhone("");
+        setDTransactionId("");
+        await loadOverview();
+      } else {
+        setMsg(json.error || "Failed to record donation");
+      }
+    } finally {
+      setSavingDonation(false);
+    }
+  }
+
   async function handleLogout() {
     if (isSupabaseConfigured()) {
       const supabase = createClient();
@@ -445,10 +650,10 @@ export default function AdminDashboardPage() {
       { id: "overview", label: "Overview", icon: Activity },
       { id: "users", label: "All Users", icon: Users },
       { id: "memberships", label: "Memberships", icon: ShieldCheck },
+      { id: "donors", label: "Donor Members", icon: UserCheck },
       { id: "volunteers", label: "Volunteers", icon: Award },
       { id: "womenSafety", label: "Women Safety", icon: ShieldAlert },
       { id: "donations", label: "Donations", icon: HeartHandshake },
-      { id: "luckyDraw", label: "Lucky Draw", icon: Ticket },
       { id: "projects", label: "Projects", icon: TreePine },
       { id: "events", label: "Events", icon: CalendarDays },
       { id: "media", label: "Media", icon: ImageIcon },
@@ -489,6 +694,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={() => {
                   setTab(tItem.id);
+                  setMsg(null);
                   setSidebarOpen(false);
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
@@ -513,6 +719,7 @@ export default function AdminDashboardPage() {
               type="button"
               onClick={() => {
                 setTab("audit");
+                setMsg(null);
                 setSidebarOpen(false);
               }}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
@@ -608,9 +815,17 @@ export default function AdminDashboardPage() {
           </div>
 
           {msg && (
-            <p className="mb-4 rounded-xl bg-[#e9f5ec] px-4 py-2.5 text-xs font-bold text-[#1b4332]">
-              {msg}
-            </p>
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-[#e9f5ec] px-4 py-2.5 text-xs font-bold text-[#1b4332]">
+              <span>{msg}</span>
+              <button
+                type="button"
+                onClick={() => setMsg(null)}
+                className="rounded-lg p-1 text-[#1b4332] hover:bg-[#dcece3]"
+                aria-label="Dismiss message"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
 
           {loading || !data ? (
@@ -735,10 +950,10 @@ export default function AdminDashboardPage() {
                     <div className="flex flex-col justify-between rounded-2xl border border-[#dcece3] bg-white p-6 shadow-sm">
                       <div>
                         <h2 className="text-base font-extrabold text-[#133124]">
-                          Donations &amp; Tickets
+                          Donations &amp; Verification
                         </h2>
                         <p className="text-xs text-[#1b4332]">
-                          Server-verified Razorpay &amp; Lucky Draw summary
+                          Server-verified contribution &amp; impact summary
                         </p>
 
                         <div className="mt-6 flex items-center gap-4">
@@ -765,12 +980,6 @@ export default function AdminDashboardPage() {
 
                         <div className="mt-6 space-y-2 border-t border-[#e9f5ec] pt-4 text-xs">
                           <div className="flex justify-between">
-                            <span className="text-[#1b4332]">Lucky Draw Tickets Issued</span>
-                            <span className="font-bold text-[#133124]">
-                              {data.luckyDrawTickets.length}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
                             <span className="text-[#1b4332]">Women Safety Cases</span>
                             <span className="font-bold text-[#133124]">
                               {data.womenCases.length}
@@ -787,13 +996,6 @@ export default function AdminDashboardPage() {
                         >
                           View Donations
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setTab("luckyDraw")}
-                          className="rounded-full border border-[#dcece3] px-3.5 py-1.5 text-[11px] font-bold text-[#1b4332]"
-                        >
-                          Manage Tickets
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -801,97 +1003,469 @@ export default function AdminDashboardPage() {
               );
             })()}
 
-            {tab === "users" && (
-              <div className="overflow-x-auto rounded-2xl border border-[#dcece3] bg-white">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#dcece3] bg-[#f7fcf8] font-bold text-[#1b4332]">
-                    <tr>
-                      <th className="p-3">Name</th>
-                      <th className="p-3">Email</th>
-                      <th className="p-3">Role</th>
-                      <th className="p-3">Status</th>
-                      <th className="p-3">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.users.map((u) => (
-                      <tr key={u.id} className="border-b border-[#f0f7f2]">
-                        <td className="p-3 font-semibold">{u.fullName}</td>
-                        <td className="p-3">{u.email}</td>
-                        <td className="p-3">
-                          <select
-                            value={u.role}
-                            onChange={(e) => updateUser(u.id, { role: e.target.value })}
-                            className="rounded-lg border border-[#dcece3] px-2 py-1"
-                          >
-                            <option value="MEMBER">MEMBER</option>
-                            <option value="VOLUNTEER">VOLUNTEER</option>
-                            <option value="ADMIN">ADMIN</option>
-                          </select>
-                        </td>
-                        <td className="p-3">{u.isActive ? "Active" : "Deactivated"}</td>
-                        <td className="p-3">
-                          <button
-                            type="button"
-                            onClick={() => updateUser(u.id, { isActive: !u.isActive })}
-                            className="rounded-full border border-[#dcece3] px-3 py-1 font-bold"
-                          >
-                            {u.isActive ? "Deactivate" : "Activate"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {tab === "users" && (() => {
+              const adminUsers = data.users.filter((u) => u.role === "ADMIN");
+              return (
+                <div className="space-y-6">
+                  {data.currentAdmin && (
+                    <div className="rounded-2xl border border-[#c6e5d3] bg-white p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <span className="inline-block rounded-full bg-[#e9f5ec] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#1b4332]">
+                            Currently Signed-In Admin Profile
+                          </span>
+                          <h2 className="mt-2 text-lg font-extrabold text-[#133124]">
+                            {data.currentAdmin.fullName}
+                          </h2>
+                          <p className="mt-0.5 text-xs text-[#2d6a4f]">
+                            {data.currentAdmin.email}
+                            {data.currentAdmin.phone ? ` • ${data.currentAdmin.phone}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-xs">
+                          <span className="rounded-full bg-[#1b4332] px-3 py-1 font-bold text-white">
+                            {data.currentAdmin.role}
+                          </span>
+                          <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
+                            {data.currentAdmin.isActive ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
-            {tab === "memberships" && (
-              <div className="space-y-3">
-                {data.memberships.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#dcece3] bg-white p-5 text-xs"
-                  >
-                    <div>
-                      <p className="text-sm font-bold">
-                        {m.member.user.fullName} ({m.member.memberCode})
-                      </p>
-                      <p className="text-[#1b4332]">
-                        {m.member.user.email} • Tier: {m.tier} • Status: <strong>{m.status}</strong>
+                  <div className="overflow-x-auto rounded-2xl border border-[#dcece3] bg-white">
+                    <div className="border-b border-[#dcece3] px-4 py-3">
+                      <h3 className="text-sm font-extrabold text-[#133124]">
+                        Admin Users ({adminUsers.length})
+                      </h3>
+                      <p className="text-xs text-[#2d6a4f]">
+                        Only administrator accounts are listed here.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => decideApplication("MEMBERSHIP", m.id, "APPROVED")}
-                        className="rounded-full bg-[#1b4332] px-4 py-1.5 font-bold text-white"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          decideApplication("MEMBERSHIP", m.id, "INFO_REQUESTED", {
-                            remarks: "Please update your address/pincode details.",
-                          })
-                        }
-                        className="rounded-full border border-[#40916c] px-4 py-1.5 font-bold text-[#40916c]"
-                      >
-                        Request Info
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => decideApplication("MEMBERSHIP", m.id, "REJECTED")}
-                        className="rounded-full border border-red-300 px-4 py-1.5 font-bold text-red-700"
-                      >
-                        Reject
-                      </button>
-                    </div>
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#dcece3] bg-[#f7fcf8] font-bold text-[#1b4332]">
+                        <tr>
+                          <th className="p-3">Name</th>
+                          <th className="p-3">Email</th>
+                          <th className="p-3">Role</th>
+                          <th className="p-3">Status</th>
+                          <th className="p-3">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {adminUsers.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="p-4 text-center text-[#2d6a4f]">
+                              No admin users found.
+                            </td>
+                          </tr>
+                        ) : (
+                          adminUsers.map((u) => (
+                            <tr key={u.id} className="border-b border-[#f0f7f2]">
+                              <td className="p-3 font-semibold">
+                                {u.fullName}
+                                {data.currentAdmin?.id === u.id && (
+                                  <span className="ml-2 rounded-full bg-[#e9f5ec] px-2 py-0.5 text-[10px] font-bold text-[#1b4332]">
+                                    You
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-3">{u.email}</td>
+                              <td className="p-3">
+                                <select
+                                  value={u.role}
+                                  onChange={(e) => updateUser(u.id, { role: e.target.value })}
+                                  className="rounded-lg border border-[#dcece3] px-2 py-1"
+                                >
+                                  <option value="ADMIN">ADMIN</option>
+                                  <option value="MEMBER">MEMBER</option>
+                                  <option value="VOLUNTEER">VOLUNTEER</option>
+                                </select>
+                              </td>
+                              <td className="p-3">{u.isActive ? "Active" : "Deactivated"}</td>
+                              <td className="p-3">
+                                <button
+                                  type="button"
+                                  onClick={() => updateUser(u.id, { isActive: !u.isActive })}
+                                  className="rounded-full border border-[#dcece3] px-3 py-1 font-bold"
+                                >
+                                  {u.isActive ? "Deactivate" : "Activate"}
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              );
+            })()}
+
+            {tab === "memberships" && (() => {
+              const q = memberSearch.trim().toLowerCase();
+              const filteredMembers = (data.members ?? []).filter((mem) => {
+                if (!q) return true;
+                return (
+                  mem.user.fullName.toLowerCase().includes(q) ||
+                  mem.user.email.toLowerCase().includes(q) ||
+                  mem.memberCode.toLowerCase().includes(q) ||
+                  (mem.user.phone ?? "").toLowerCase().includes(q) ||
+                  (mem.city ?? "").toLowerCase().includes(q)
+                );
+              });
+
+              return (
+                <div className="space-y-6">
+                  <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-extrabold text-[#133124]">
+                          AYKON Members ({filteredMembers.length})
+                        </h2>
+                        <p className="text-xs text-[#2d6a4f]">
+                          Registered members and their membership plan &amp; card details.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={memberSearch}
+                          onChange={(e) => setMemberSearch(e.target.value)}
+                          placeholder="Search name, code, email, phone, city..."
+                          className="w-full rounded-xl border border-[#c6e5d3] px-3 py-2 text-xs sm:w-64"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setMemberSearch((s) => s.trim())}
+                          className="rounded-xl border border-[#1b4332] px-3.5 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                        >
+                          Search
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddMember(true)}
+                          className="rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#133124]"
+                        >
+                          + Add Member
+                        </button>
+                      </div>
+                    </div>
+
+                    {showAddMember && (
+                      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <form
+                          onSubmit={handleAddManualMember}
+                          className="max-h-[90vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b border-[#eef6f0] pb-3">
+                            <div>
+                              <h3 className="text-base font-extrabold text-[#133124]">
+                                Add Member Manually
+                              </h3>
+                              <p className="text-[11px] text-[#2d6a4f]">
+                                Record member details, plan, and Cash in Hand or Online payment.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowAddMember(false)}
+                              className="rounded-lg p-1.5 text-[#1b4332] hover:bg-[#e9f5ec]"
+                              aria-label="Close modal"
+                            >
+                              <X className="h-5 w-5" />
+                            </button>
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            <input
+                              type="text"
+                              required
+                              placeholder="Full Name *"
+                              value={mFullName}
+                              onChange={(e) => setMFullName(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                            <input
+                              type="email"
+                              required
+                              placeholder="Email *"
+                              value={mEmail}
+                              onChange={(e) => setMEmail(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                            <input
+                              type="tel"
+                              required
+                              placeholder="Phone Number *"
+                              value={mPhone}
+                              onChange={(e) => setMPhone(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-4">
+                            <input
+                              type="text"
+                              required
+                              placeholder="City *"
+                              value={mCity}
+                              onChange={(e) => setMCity(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                            <input
+                              type="text"
+                              placeholder="State"
+                              value={mState}
+                              onChange={(e) => setMState(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Pincode"
+                              value={mPincode}
+                              onChange={(e) => setMPincode(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Occupation"
+                              value={mOccupation}
+                              onChange={(e) => setMOccupation(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Address"
+                            value={mAddress}
+                            onChange={(e) => setMAddress(e.target.value)}
+                            className="w-full rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                          />
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <select
+                              value={mTier}
+                              onChange={(e) => {
+                                const nextTier = e.target.value as
+                                  | "STUDENT"
+                                  | "ANNUAL"
+                                  | "LIFETIME"
+                                  | "PATRON";
+                                setMTier(nextTier);
+                                const defaults = {
+                                  STUDENT: 5000,
+                                  ANNUAL: 50000,
+                                  LIFETIME: 100000,
+                                  PATRON: 1000000,
+                                };
+                                setMAmountInr(defaults[nextTier]);
+                              }}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 font-semibold"
+                            >
+                              <option value="STUDENT">Associate (₹5,000+)</option>
+                              <option value="ANNUAL">Annual (₹50,000+)</option>
+                              <option value="LIFETIME">Lifetime (₹1,00,000+)</option>
+                              <option value="PATRON">Patron (₹10,00,000+)</option>
+                            </select>
+                            <input
+                              type="number"
+                              required
+                              min={1}
+                              placeholder="Amount (INR) *"
+                              value={mAmountInr}
+                              onChange={(e) => setMAmountInr(Number(e.target.value))}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 font-bold"
+                            />
+                            <select
+                              value={mPaymentType}
+                              onChange={(e) =>
+                                setMPaymentType(
+                                  e.target.value as
+                                    | "Cash in Hand"
+                                    | "Online"
+                                    | "UPI"
+                                    | "Bank Transfer"
+                                )
+                              }
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 font-semibold"
+                            >
+                              <option value="Cash in Hand">Cash in Hand</option>
+                              <option value="Online">Online Payment</option>
+                              <option value="UPI">UPI</option>
+                              <option value="Bank Transfer">Bank Transfer</option>
+                            </select>
+                            <input
+                              type="text"
+                              placeholder="Transaction ID / Ref (optional)"
+                              value={mTransactionId}
+                              onChange={(e) => setMTransactionId(e.target.value)}
+                              className="rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowAddMember(false)}
+                              className="rounded-full border border-[#dcece3] bg-white px-4 py-2 font-bold text-[#1b4332]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingMember}
+                              className="rounded-full bg-[#1b4332] px-5 py-2 font-bold text-white disabled:opacity-60"
+                            >
+                              {savingMember ? "Saving..." : "Save Member & Issue Card"}
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
+                    {filteredMembers.length === 0 ? (
+                      <p className="mt-4 text-xs text-[#2d6a4f]">
+                        No members found.
+                      </p>
+                    ) : (
+                      <div className="mt-4 overflow-x-auto">
+                        <table className="w-full min-w-[760px] text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                              <th className="py-2.5 pr-3 font-bold">Member Code</th>
+                              <th className="py-2.5 pr-3 font-bold">Name</th>
+                              <th className="py-2.5 pr-3 font-bold">Contact</th>
+                              <th className="py-2.5 pr-3 font-bold">Location</th>
+                              <th className="py-2.5 pr-3 font-bold">Plan / Card</th>
+                              <th className="py-2.5 pr-3 font-bold">Status</th>
+                              <th className="py-2.5 font-bold">Joined</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#eef6f0]">
+                            {filteredMembers.map((mem) => {
+                              const latestPlan = mem.memberships?.[0];
+                              return (
+                                <tr key={mem.id} className="hover:bg-[#f7fcf8]">
+                                  <td className="py-3 pr-3 font-mono font-bold text-[#133124]">
+                                    {mem.memberCode}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <p className="font-bold text-[#133124]">{mem.user.fullName}</p>
+                                    {mem.occupation && (
+                                      <p className="text-[11px] text-[#2d6a4f]">{mem.occupation}</p>
+                                    )}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <p>{mem.user.email}</p>
+                                    {mem.user.phone && (
+                                      <p className="text-[11px] text-[#2d6a4f]">{mem.user.phone}</p>
+                                    )}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <p>
+                                      {[mem.city, mem.state].filter(Boolean).join(", ") || "—"}
+                                      {mem.pincode ? ` - ${mem.pincode}` : ""}
+                                    </p>
+                                    {mem.address && (
+                                      <p className="max-w-[220px] truncate text-[11px] text-[#2d6a4f]">
+                                        {mem.address}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    {latestPlan ? (
+                                      <div>
+                                        <span className="font-semibold text-[#133124]">
+                                          {latestPlan.tier}
+                                        </span>
+                                        {latestPlan.cardNumber && (
+                                          <p className="text-[11px] text-[#2d6a4f]">
+                                            {latestPlan.cardNumber}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <span className="text-[#2d6a4f]">Plan Pending</span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                        mem.status === "APPROVED"
+                                          ? "bg-[#e9f5ec] text-[#1b4332]"
+                                          : "bg-amber-100 text-amber-800"
+                                      }`}
+                                    >
+                                      {mem.status}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 text-[#2d6a4f]">
+                                    {new Date(mem.joinedAt ?? mem.createdAt).toLocaleDateString()}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Section 3: Membership Plan Applications */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-extrabold text-[#133124]">
+                      Membership Plan Applications ({data.memberships.length})
+                    </h3>
+                    {data.memberships.length === 0 ? (
+                      <div className="rounded-2xl border border-[#dcece3] bg-white p-5 text-xs text-[#2d6a4f]">
+                        No formal membership plan applications yet.
+                      </div>
+                    ) : (
+                      data.memberships.map((m) => (
+                        <div
+                          key={m.id}
+                          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#dcece3] bg-white p-5 text-xs"
+                        >
+                          <div>
+                            <p className="text-sm font-bold">
+                              {m.member.user.fullName} ({m.member.memberCode})
+                            </p>
+                            <p className="text-[#1b4332]">
+                              {m.member.user.email} • Tier: {m.tier} • Status: <strong>{m.status}</strong>
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => decideApplication("MEMBERSHIP", m.id, "APPROVED")}
+                              className="rounded-full bg-[#1b4332] px-4 py-1.5 font-bold text-white"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                decideApplication("MEMBERSHIP", m.id, "INFO_REQUESTED", {
+                                  remarks: "Please update your address/pincode details.",
+                                })
+                              }
+                              className="rounded-full border border-[#40916c] px-4 py-1.5 font-bold text-[#40916c]"
+                            >
+                              Request Info
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => decideApplication("MEMBERSHIP", m.id, "REJECTED")}
+                              className="rounded-full border border-red-300 px-4 py-1.5 font-bold text-red-700"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {tab === "volunteers" && (
               <div className="space-y-3">
@@ -950,6 +1524,56 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                 ))}
+
+                <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                  <h3 className="text-sm font-extrabold text-[#133124]">
+                    Event Volunteer Sign-ups
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#2d6a4f]">
+                    Volunteers who signed up for specific published events via /volunteer or their dashboard.
+                  </p>
+                  {(() => {
+                    const eventVols = data.events.flatMap((ev) =>
+                      ev.registrations
+                        .filter((r) => r.roleType === "VOLUNTEER")
+                        .map((r) => ({
+                          ...r,
+                          eventTitle: ev.title,
+                          eventDate: ev.startDate,
+                        }))
+                    );
+                    if (eventVols.length === 0) {
+                      return (
+                        <p className="mt-3 text-xs text-[#2d6a4f]">
+                          No event volunteer sign-ups yet.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="mt-3 space-y-2">
+                        {eventVols.map((r) => (
+                          <div
+                            key={r.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eef6f0] bg-[#f7fcf8] p-3 text-xs"
+                          >
+                            <div>
+                              <p className="font-bold text-[#133124]">
+                                {r.name} ({r.email})
+                              </p>
+                              <p className="text-[#1b4332]">
+                                Event: <strong>{r.eventTitle}</strong> •{" "}
+                                {new Date(r.eventDate).toLocaleDateString("en-IN")}
+                              </p>
+                            </div>
+                            <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
+                              {r.attendance}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             )}
 
@@ -1040,60 +1664,556 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
-            {tab === "donations" && (
-              <div className="space-y-4">
-                <div className="flex justify-end">
-                  <a
-                    href="/api/admin/donations/export"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white"
-                  >
-                    <Download className="h-4 w-4" />
-                    Export Donations CSV
-                  </a>
+            {tab === "donors" && (() => {
+              const allDonors = data.donorMembers ?? [];
+              const activeDonor = selectedDonorId
+                ? allDonors.find((d) => d.id === selectedDonorId) ?? null
+                : null;
+
+              if (activeDonor) {
+                return (
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDonorId(null)}
+                        className="rounded-full border border-[#1b4332] px-4 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                      >
+                        ← Back to All Donor Members
+                      </button>
+                      <span className="rounded-full bg-[#e9f5ec] px-3 py-1 text-xs font-bold text-[#1b4332]">
+                        {activeDonor.member?.memberCode ?? "DONOR USER"}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#dcece3] bg-white p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-[#133124]">
+                            {activeDonor.fullName}
+                          </h2>
+                          <p className="mt-1 text-xs text-[#2d6a4f]">
+                            {activeDonor.email}
+                            {activeDonor.phone ? ` • ${activeDonor.phone}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-xs">
+                          <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
+                            Total Donated: ₹{activeDonor.totalDonatedInr.toLocaleString("en-IN")}
+                          </span>
+                          <span className="rounded-full bg-[#f7fcf8] px-3 py-1 font-bold text-[#133124]">
+                            Donations: {activeDonor.donationsCount}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 grid gap-4 border-t border-[#eef6f0] pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">Member Code</p>
+                          <p className="mt-0.5 font-mono font-bold text-[#133124]">
+                            {activeDonor.member?.memberCode ?? "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">City / State / Pincode</p>
+                          <p className="mt-0.5 font-bold text-[#133124]">
+                            {[activeDonor.member?.city, activeDonor.member?.state]
+                              .filter(Boolean)
+                              .join(", ") || "—"}
+                            {activeDonor.member?.pincode ? ` - ${activeDonor.member.pincode}` : ""}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">Address</p>
+                          <p className="mt-0.5 font-bold text-[#133124]">
+                            {activeDonor.member?.address || "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#2d6a4f]">Joined / Status</p>
+                          <p className="mt-0.5 font-bold text-[#133124]">
+                            {new Date(
+                              activeDonor.member?.joinedAt ?? activeDonor.createdAt
+                            ).toLocaleDateString("en-IN")}{" "}
+                            • {activeDonor.isActive ? "Active" : "Inactive"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#dcece3] bg-white p-6">
+                      <h3 className="text-sm font-extrabold text-[#133124]">
+                        All Donations by {activeDonor.fullName} ({activeDonor.donations.length})
+                      </h3>
+
+                      {activeDonor.donations.length === 0 ? (
+                        <p className="mt-3 text-xs text-[#2d6a4f]">
+                          No donations recorded for this donor yet.
+                        </p>
+                      ) : (
+                        <div className="mt-4 overflow-x-auto">
+                          <table className="w-full min-w-[780px] text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                                <th className="py-2.5 pr-3 font-bold">Receipt No.</th>
+                                <th className="py-2.5 pr-3 font-bold">Date</th>
+                                <th className="py-2.5 pr-3 font-bold">Amount (₹)</th>
+                                <th className="py-2.5 pr-3 font-bold">Payment Type</th>
+                                <th className="py-2.5 pr-3 font-bold">Cause / Purpose</th>
+                                <th className="py-2.5 pr-3 font-bold">Transaction ID</th>
+                                <th className="py-2.5 font-bold">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#eef6f0]">
+                              {activeDonor.donations.map((d) => (
+                                <tr key={d.id} className="hover:bg-[#f7fcf8]">
+                                  <td className="py-3 pr-3 font-mono font-bold text-[#133124]">
+                                    {d.receipt?.receiptNumber ?? d.referenceCode}
+                                  </td>
+                                  <td className="py-3 pr-3 text-[#2d6a4f]">
+                                    {new Date(d.createdAt).toLocaleDateString("en-IN")}
+                                  </td>
+                                  <td className="py-3 pr-3 font-bold text-[#133124]">
+                                    ₹{Math.round(d.amountInPaise / 100).toLocaleString("en-IN")}
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">
+                                      {d.paymentType}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 pr-3">
+                                    {d.project?.title ? `${d.purpose} (${d.project.title})` : d.purpose}
+                                  </td>
+                                  <td className="py-3 pr-3 font-mono text-[11px] text-[#2d6a4f]">
+                                    {d.transactionId || "—"}
+                                  </td>
+                                  <td className="py-3">
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                          d.status === "VERIFIED"
+                                            ? "bg-[#e9f5ec] text-[#1b4332]"
+                                            : d.status === "PENDING"
+                                            ? "bg-amber-100 text-amber-800"
+                                            : "bg-red-100 text-red-700"
+                                        }`}
+                                      >
+                                        {d.status}
+                                      </span>
+                                      {d.status === "PENDING" && (
+                                        <button
+                                          type="button"
+                                          onClick={() => verifyDonationAndIssueTicket(d.id)}
+                                          className="rounded-full bg-[#1b4332] px-2.5 py-1 text-[10px] font-bold text-white"
+                                        >
+                                          Verify
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              const q = donorSearch.trim().toLowerCase();
+              const filteredDonors = allDonors.filter((d) => {
+                if (!q) return true;
+                return (
+                  d.fullName.toLowerCase().includes(q) ||
+                  d.email.toLowerCase().includes(q) ||
+                  (d.phone ?? "").toLowerCase().includes(q) ||
+                  (d.member?.memberCode ?? "").toLowerCase().includes(q) ||
+                  (d.member?.city ?? "").toLowerCase().includes(q)
+                );
+              });
+
+              return (
+                <div className="rounded-2xl border border-[#dcece3] bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#133124]">
+                        Donor Members ({allDonors.length})
+                      </h2>
+                      <p className="text-xs text-[#2d6a4f]">
+                        Click View in front of any donor to open their profile and complete donation history.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={donorSearch}
+                        onChange={(e) => setDonorSearch(e.target.value)}
+                        placeholder="Search donor name, email, phone, code, city..."
+                        className="w-full rounded-xl border border-[#c6e5d3] px-3 py-2 text-xs sm:w-72"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setDonorSearch((s) => s.trim())}
+                        className="rounded-xl border border-[#1b4332] px-3.5 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                      >
+                        Search
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddDonation(true);
+                          setTab("donations");
+                        }}
+                        className="rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#133124]"
+                      >
+                        + Add Donation
+                      </button>
+                    </div>
+                  </div>
+
+                  {filteredDonors.length === 0 ? (
+                    <p className="mt-4 text-xs text-[#2d6a4f]">
+                      No donor members found.
+                    </p>
+                  ) : (
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full min-w-[780px] text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[#dcece3] text-[#1b4332]">
+                            <th className="py-2.5 pr-3 font-bold">Action</th>
+                            <th className="py-2.5 pr-3 font-bold">Donor Name</th>
+                            <th className="py-2.5 pr-3 font-bold">Member Code</th>
+                            <th className="py-2.5 pr-3 font-bold">Contact</th>
+                            <th className="py-2.5 pr-3 font-bold">City</th>
+                            <th className="py-2.5 pr-3 font-bold">Donations</th>
+                            <th className="py-2.5 font-bold">Total Donated</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#eef6f0]">
+                          {filteredDonors.map((donor) => (
+                            <tr key={donor.id} className="hover:bg-[#f7fcf8]">
+                              <td className="py-3 pr-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedDonorId(donor.id)}
+                                  className="rounded-full bg-[#1b4332] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#133124]"
+                                >
+                                  View
+                                </button>
+                              </td>
+                              <td className="py-3 pr-3">
+                                <p className="font-bold text-[#133124]">{donor.fullName}</p>
+                                <p className="text-[11px] text-[#2d6a4f]">
+                                  {donor.isActive ? "Active" : "Inactive"}
+                                </p>
+                              </td>
+                              <td className="py-3 pr-3 font-mono font-bold text-[#133124]">
+                                {donor.member?.memberCode ?? "—"}
+                              </td>
+                              <td className="py-3 pr-3">
+                                <p>{donor.email}</p>
+                                {donor.phone && (
+                                  <p className="text-[11px] text-[#2d6a4f]">{donor.phone}</p>
+                                )}
+                              </td>
+                              <td className="py-3 pr-3 text-[#2d6a4f]">
+                                {donor.member?.city || "—"}
+                              </td>
+                              <td className="py-3 pr-3 font-bold text-[#133124]">
+                                {donor.donationsCount}
+                              </td>
+                              <td className="py-3 pr-3 font-bold text-[#1b4332]">
+                                ₹{donor.totalDonatedInr.toLocaleString("en-IN")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-                <div className="overflow-x-auto rounded-2xl border border-[#dcece3] bg-white">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#dcece3] bg-[#f7fcf8] font-bold">
-                      <tr>
-                        <th className="p-3">Reference</th>
-                        <th className="p-3">Donor</th>
-                        <th className="p-3">Amount</th>
-                        <th className="p-3">Purpose</th>
-                        <th className="p-3">Status</th>
-                        <th className="p-3">Receipt</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.donations.map((d) => (
-                        <tr key={d.id} className="border-b border-[#f0f7f2]">
-                          <td className="p-3 font-mono">{d.referenceCode}</td>
-                          <td className="p-3">
-                            {d.donorName} ({d.donorEmail})
-                          </td>
-                          <td className="p-3 font-bold">
-                            ₹{Math.round(d.amountInPaise / 100).toLocaleString("en-IN")}
-                          </td>
-                          <td className="p-3">{d.purpose}</td>
-                          <td className="p-3">{d.status}</td>
-                          <td className="p-3">
-                            {d.receipt ? (
-                              <a
-                                href={`/api/receipts/${d.receipt.id}/pdf`}
-                                className="font-bold text-[#1b4332] underline"
-                              >
-                                {d.receipt.receiptNumber}
-                              </a>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
+              );
+            })()}
+
+            {tab === "donations" && (() => {
+              const q = donSearch.trim().toLowerCase();
+              const filtered = data.donations.filter((d) => {
+                if (donPaymentFilter !== "ALL" && d.paymentType !== donPaymentFilter) return false;
+                if (donStatusFilter !== "ALL" && d.status !== donStatusFilter) return false;
+                if (!q) return true;
+                return (
+                  d.donorName.toLowerCase().includes(q) ||
+                  d.donorEmail.toLowerCase().includes(q) ||
+                  (d.donorPhone || "").toLowerCase().includes(q) ||
+                  (d.receipt?.receiptNumber || "").toLowerCase().includes(q) ||
+                  (d.transactionId || "").toLowerCase().includes(q) ||
+                  (d.luckyDrawTicket?.ticketNumber || "").toLowerCase().includes(q) ||
+                  d.referenceCode.toLowerCase().includes(q)
+                );
+              });
+
+              return (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dcece3] bg-white p-4">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="Search donor, receipt, txn ID..."
+                        value={donSearch}
+                        onChange={(e) => setDonSearch(e.target.value)}
+                        className="w-56 rounded-xl border border-[#dcece3] px-3 py-2 text-xs outline-none focus:border-[#1b4332]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setDonSearch((s) => s.trim())}
+                        className="rounded-xl border border-[#1b4332] px-3 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                      >
+                        Search
+                      </button>
+                      <select
+                        value={donPaymentFilter}
+                        onChange={(e) => setDonPaymentFilter(e.target.value)}
+                        className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Payment Types</option>
+                        <option value="Cash in Hand">Cash in Hand</option>
+                        <option value="Online">Online</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cash">Cash</option>
+                      </select>
+                      <select
+                        value={donStatusFilter}
+                        onChange={(e) => setDonStatusFilter(e.target.value)}
+                        className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs font-semibold"
+                      >
+                        <option value="ALL">All Statuses</option>
+                        <option value="VERIFIED">Verified</option>
+                        <option value="PENDING">Pending</option>
+                        <option value="FAILED">Failed</option>
+                      </select>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddDonation(true)}
+                        className="rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#133124]"
+                      >
+                        + Add Donation
+                      </button>
+                      <a
+                        href="/api/admin/donations/export"
+                        className="inline-flex items-center gap-2 rounded-full border border-[#1b4332] px-4 py-2 text-xs font-bold text-[#1b4332]"
+                      >
+                        <Download className="h-4 w-4" />
+                        Export CSV
+                      </a>
+                    </div>
+                  </div>
+
+                  {showAddDonation && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                      <form
+                        onSubmit={handleAddManualDonation}
+                        className="max-h-[90vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl"
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b border-[#eef6f0] pb-3">
+                          <div>
+                            <h3 className="text-base font-extrabold text-[#133124]">
+                              Add Donation Manually
+                            </h3>
+                            <p className="text-[11px] text-[#2d6a4f]">
+                              Record Cash in Hand or Online Payment and generate an official receipt.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddDonation(false)}
+                            className="rounded-lg p-1.5 text-[#1b4332] hover:bg-[#e9f5ec]"
+                            aria-label="Close modal"
+                          >
+                            <X className="h-5 w-5" />
+                          </button>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Donor Name *"
+                            value={dDonorName}
+                            onChange={(e) => setDDonorName(e.target.value)}
+                            className="rounded-xl border border-[#dcece3] px-3 py-2"
+                          />
+                          <input
+                            type="email"
+                            required
+                            placeholder="Donor Email *"
+                            value={dDonorEmail}
+                            onChange={(e) => setDDonorEmail(e.target.value)}
+                            className="rounded-xl border border-[#dcece3] px-3 py-2"
+                          />
+                          <input
+                            type="tel"
+                            placeholder="Donor Phone"
+                            value={dDonorPhone}
+                            onChange={(e) => setDDonorPhone(e.target.value)}
+                            className="rounded-xl border border-[#dcece3] px-3 py-2"
+                          />
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input
+                            type="number"
+                            required
+                            min={1}
+                            placeholder="Amount (INR) *"
+                            value={dAmountInr}
+                            onChange={(e) => setDAmountInr(Number(e.target.value))}
+                            className="rounded-xl border border-[#dcece3] px-3 py-2 font-bold"
+                          />
+                          <input
+                            type="text"
+                            required
+                            placeholder="Cause / Purpose *"
+                            value={dPurpose}
+                            onChange={(e) => setDPurpose(e.target.value)}
+                            className="rounded-xl border border-[#dcece3] px-3 py-2"
+                          />
+                          <select
+                            value={dPaymentType}
+                            onChange={(e) =>
+                              setDPaymentType(
+                                e.target.value as
+                                  | "Cash in Hand"
+                                  | "Online"
+                                  | "UPI"
+                                  | "Bank Transfer"
+                              )
+                            }
+                            className="rounded-xl border border-[#dcece3] bg-white px-3 py-2 font-semibold"
+                          >
+                            <option value="Cash in Hand">Cash in Hand</option>
+                            <option value="Online">Online Payment</option>
+                            <option value="UPI">UPI</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                          </select>
+                          <input
+                            type="text"
+                            placeholder="Transaction ID / Ref (optional)"
+                            value={dTransactionId}
+                            onChange={(e) => setDTransactionId(e.target.value)}
+                            className="rounded-xl border border-[#dcece3] px-3 py-2"
+                          />
+                        </div>
+                        {data.projects.length > 0 && (
+                          <select
+                            value={dProjectId}
+                            onChange={(e) => setDProjectId(e.target.value)}
+                            className="w-full rounded-xl border border-[#dcece3] bg-white px-3 py-2"
+                          >
+                            <option value="">General / No specific project</option>
+                            {data.projects.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                Project: {p.title}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <div className="flex justify-end gap-2 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddDonation(false)}
+                            className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={savingDonation}
+                            className="rounded-full bg-[#1b4332] px-5 py-2 font-bold text-white disabled:opacity-60"
+                          >
+                            {savingDonation ? "Saving..." : "Save Donation & Generate Receipt"}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
+
+                  <div className="overflow-x-auto rounded-2xl border border-[#dcece3] bg-white">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#dcece3] bg-[#f7fcf8] font-bold text-[#1b4332]">
+                        <tr>
+                          <th className="p-3">Receipt No.</th>
+                          <th className="p-3">Donor &amp; Contact</th>
+                          <th className="p-3">Amount</th>
+                          <th className="p-3">Payment Type</th>
+                          <th className="p-3">Transaction ID</th>
+                          <th className="p-3">Cause</th>
+                          <th className="p-3">Status</th>
+                          <th className="p-3">Date</th>
+                          <th className="p-3">Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {filtered.map((d) => (
+                          <tr key={d.id} className="border-b border-[#f0f7f2]">
+                            <td className="p-3 font-mono font-bold">
+                              {d.receipt ? (
+                                <a
+                                  href={`/api/receipts/${d.receipt.id}/pdf`}
+                                  className="text-[#1b4332] underline"
+                                >
+                                  {d.receipt.receiptNumber}
+                                </a>
+                              ) : (
+                                d.referenceCode
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <p className="font-semibold text-[#133124]">{d.donorName}</p>
+                              <p className="text-[11px] text-[#1b4332]">
+                                {d.donorEmail}
+                                {d.donorPhone ? ` • ${d.donorPhone}` : ""}
+                              </p>
+                            </td>
+                            <td className="p-3 font-bold">
+                              ₹{Math.round(d.amountInPaise / 100).toLocaleString("en-IN")}
+                            </td>
+                            <td className="p-3">
+                              <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 font-bold text-[#1b4332]">
+                                {d.paymentType}
+                              </span>
+                            </td>
+                            <td className="p-3 font-mono text-[11px]">
+                              {d.transactionId || "—"}
+                            </td>
+                            <td className="p-3">{d.project?.title || d.purpose}</td>
+                            <td className="p-3 font-bold">{d.status}</td>
+                            <td className="p-3">
+                              {new Date(d.createdAt).toLocaleDateString("en-IN")}
+                            </td>
+                            <td className="p-3">
+                              {d.status === "PENDING" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => verifyDonationAndIssueTicket(d.id)}
+                                  className="rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white"
+                                >
+                                  Verify
+                                </button>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {tab === "luckyDraw" && (
               <div className="space-y-8">

@@ -86,8 +86,8 @@ export function EventsClient({
         <h2 className="text-2xl font-bold text-[#133124]">Upcoming Events</h2>
         {upcomingEvents.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-6 text-sm text-[#133124]">
-            No upcoming events published right now. Administrators can schedule events in the Admin
-            Dashboard.
+            No upcoming events are scheduled right now. Please check back soon for our next
+            community and plantation drives.
           </p>
         ) : (
           <div className="mt-5 grid gap-6 md:grid-cols-2 lg:grid-cols-3">

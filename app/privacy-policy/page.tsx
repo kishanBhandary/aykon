@@ -16,8 +16,8 @@ export default function PrivacyPolicyPage() {
         <p>
           We collect contact details (name, email, phone), membership/volunteer application details,
           and donation transaction references required to issue official receipts and manage
-          participation. Payment card/UPI credentials are processed directly by Razorpay and are not
-          stored on our servers.
+          participation. Payment card and UPI credentials are processed directly by our authorized
+          payment gateway partner and are not stored on our servers.
         </p>
         <h2 className="text-xl font-bold text-[#133124]">2. Security &amp; Access Control</h2>
         <p>

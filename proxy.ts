@@ -47,8 +47,18 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    if (pathname.startsWith("/member") || pathname.startsWith("/volunteer/dashboard")) {
-      const loginUrl = new URL("/auth/login", request.url);
+    if (pathname.startsWith("/donor")) {
+      return NextResponse.redirect(new URL("/donate", request.url));
+    }
+
+    if (pathname === "/member" || pathname.startsWith("/member/")) {
+      const loginUrl = new URL("/auth/member/login", request.url);
+      loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
+    if (pathname.startsWith("/volunteer/dashboard")) {
+      const loginUrl = new URL("/auth/volunteer/login", request.url);
       loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
     }

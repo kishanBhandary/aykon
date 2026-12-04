@@ -1,0 +1,113 @@
+import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { UserRole } from "@prisma/client";
+import { z } from "zod";
+import { AuthError, requireRole } from "@/lib/auth";
+import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import {
+  getRazorpayClient,
+  getRazorpayPublicKeyId,
+  isRazorpayConfigured,
+} from "@/lib/razorpay";
+
+const PLAN_MIN_INR = {
+  STUDENT: 5000,
+  ANNUAL: 50000,
+  LIFETIME: 100000,
+  PATRON: 1000000,
+} as const;
+
+const checkoutSchema = z.object({
+  tier: z.enum(["STUDENT", "ANNUAL", "LIFETIME", "PATRON"]),
+  amountInr: z.number().int().min(5000),
+  address: z.string().trim().min(5, "Address is required").max(250),
+  city: z.string().trim().min(2, "City is required").max(80),
+  state: z.string().trim().min(2, "State is required").max(80),
+  pincode: z.string().trim().min(4, "Pincode is required").max(12),
+  occupation: z.string().trim().max(100).optional(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await requireRole([UserRole.MEMBER, UserRole.ADMIN], request);
+    if (!isDatabaseConfigured()) {
+      return NextResponse.json({ error: "Database not configured" }, { status: 503 });
+    }
+    if (!isRazorpayConfigured()) {
+      return NextResponse.json({ error: "Payment gateway is not configured." }, { status: 500 });
+    }
+
+    const body = await request.json();
+    const parsed = checkoutSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid membership plan details" },
+        { status: 400 }
+      );
+    }
+
+    const minRequired = PLAN_MIN_INR[parsed.data.tier];
+    if (parsed.data.amountInr < minRequired) {
+      return NextResponse.json(
+        {
+          error: `Minimum amount for ${parsed.data.tier} plan is ₹${minRequired.toLocaleString("en-IN")}.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const amountInPaise = parsed.data.amountInr * 100;
+    const referenceCode = `AYK-MEMPAY-${Date.now().toString(36).toUpperCase()}-${crypto
+      .randomBytes(2)
+      .toString("hex")
+      .toUpperCase()}`;
+
+    const razorpay = getRazorpayClient();
+    const order = await razorpay.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: referenceCode,
+      notes: {
+        type: "MEMBERSHIP_PLAN",
+        tier: parsed.data.tier,
+        userId: user.id,
+      },
+    });
+
+    const donation = await prisma.donation.create({
+      data: {
+        userId: user.id,
+        donorName: user.fullName,
+        donorEmail: user.email,
+        donorPhone: user.phone || null,
+        amountInPaise,
+        currency: "INR",
+        purpose: `Membership Plan (${parsed.data.tier})`,
+        paymentType: "Online",
+        status: "PENDING",
+        referenceCode,
+        payment: {
+          create: {
+            razorpayOrderId: order.id,
+            status: "CREATED",
+          },
+        },
+      },
+    });
+
+    return NextResponse.json({
+      orderId: order.id,
+      amountInPaise,
+      currency: "INR",
+      keyId: getRazorpayPublicKeyId(),
+      donationId: donation.id,
+      referenceCode,
+    });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("Member checkout error:", err);
+    return NextResponse.json({ error: "Unable to initiate membership payment" }, { status: 500 });
+  }
+}

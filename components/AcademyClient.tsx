@@ -107,8 +107,8 @@ export function AcademyClient({
         <BookOpen className="mx-auto h-10 w-10 text-[#1b4332]" />
         <h2 className="mt-3 text-xl font-bold text-[#133124]">Courses Coming Soon</h2>
         <p className="mt-2 text-sm text-[#133124]">
-          Administrators can create courses and upload video lessons and learning materials in the
-          Admin Dashboard.
+          New community learning courses, video lessons, and study materials from AYKON Academy
+          will be available here shortly.
         </p>
       </div>
     );
@@ -192,7 +192,7 @@ export function AcademyClient({
             <div className="mt-6 border-t border-[#e9f5ec] pt-4">
               {!isLoggedIn ? (
                 <Link
-                  href="/auth/login?next=/academy"
+                  href="/auth/member/login?next=/academy"
                   className="inline-flex w-full items-center justify-center rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-bold text-white"
                 >
                   Sign In to Enroll

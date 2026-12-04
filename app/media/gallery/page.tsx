@@ -58,8 +58,7 @@ async function GalleryLoader({
 
       {items.length === 0 ? (
         <div className="rounded-3xl border border-[#dcece3] bg-[#f7fcf8] p-8 text-center text-sm text-[#133124]">
-          No published media items yet. Administrators can upload photos and videos in the Admin
-          Dashboard.
+          Our field photos and event highlights will be published here soon.
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

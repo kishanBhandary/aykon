@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { verifyDonationSchema } from "@/lib/validations/schemas";
 import { getFinancialYear, verifyRazorpayPaymentSignature } from "@/lib/razorpay";
-import { issueLuckyDrawTicketForDonation } from "@/lib/lucky-draw";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
 
@@ -74,7 +73,10 @@ export async function POST(request: NextRequest) {
 
       await tx.donation.update({
         where: { id: donation.id },
-        data: { status: "VERIFIED" },
+        data: {
+          status: "VERIFIED",
+          transactionId: parsed.data.razorpayPaymentId,
+        },
       });
 
       if (donation.projectId) {
@@ -97,15 +99,13 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      const ticketNumber = await issueLuckyDrawTicketForDonation(tx, donation);
-
-      return { receipt, ticketNumber };
+      return { receipt };
     });
 
     await sendEmail({
       to: donation.donorEmail,
       subject: `AYKON Foundation Trust (R) — Donation Receipt ${result.receipt.receiptNumber}`,
-      html: `<p>Dear ${donation.donorName},</p><p>Thank you for your verified donation of <strong>INR ${(donation.amountInPaise / 100).toLocaleString("en-IN")}</strong> towards <strong>${donation.purpose}</strong>.</p><p>Receipt Number: <strong>${result.receipt.receiptNumber}</strong><br/>Transaction Ref: <strong>${donation.referenceCode}</strong>${result.ticketNumber ? `<br/>Lucky Draw Ticket: <strong>${result.ticketNumber}</strong>` : ""}</p>`,
+      html: `<p>Dear ${donation.donorName},</p><p>Thank you for your verified donation of <strong>INR ${(donation.amountInPaise / 100).toLocaleString("en-IN")}</strong> towards <strong>${donation.purpose}</strong>.</p><p>Receipt Number: <strong>${result.receipt.receiptNumber}</strong><br/>Transaction Ref: <strong>${donation.referenceCode}</strong></p>`,
     });
 
     return NextResponse.json({
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
       donationId: donation.id,
       receiptId: result.receipt.id,
       receiptNumber: result.receipt.receiptNumber,
-      ticketNumber: result.ticketNumber,
+      ticketNumber: null,
     });
   } catch (err) {
     console.error("Donation verify error:", err);
