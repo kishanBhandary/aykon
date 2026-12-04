@@ -72,6 +72,7 @@ type AdminOverview = {
       tier: string;
       status: string;
       cardNumber: string | null;
+      notes?: string | null;
     }>;
   }>;
   memberships: Array<{
@@ -79,6 +80,7 @@ type AdminOverview = {
     tier: string;
     status: string;
     cardNumber: string | null;
+    notes?: string | null;
     member: { memberCode: string; user: { fullName: string; email: string } };
   }>;
   volunteers: Array<{
@@ -1981,6 +1983,12 @@ export default function AdminDashboardPage() {
                                             {latestPlan.cardNumber}
                                           </p>
                                         )}
+                                        {latestPlan.status === "PENDING" &&
+                                          latestPlan.notes?.toLowerCase().includes("cash") && (
+                                            <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                              Payment Pending (Cash)
+                                            </p>
+                                          )}
                                       </div>
                                     ) : (
                                       <span className="text-[#2d6a4f]">Plan Pending</span>
@@ -2036,12 +2044,23 @@ export default function AdminDashboardPage() {
                           className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#dcece3] bg-white p-5 text-xs"
                         >
                           <div>
-                            <p className="text-sm font-bold">
-                              {m.member.user.fullName} ({m.member.memberCode})
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-bold">
+                                {m.member.user.fullName} ({m.member.memberCode})
+                              </p>
+                              {m.status === "PENDING" &&
+                                m.notes?.toLowerCase().includes("cash") && (
+                                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                                    Payment Pending (Cash)
+                                  </span>
+                                )}
+                            </div>
                             <p className="text-[#1b4332]">
                               {m.member.user.email} • Tier: {m.tier} • Status: <strong>{m.status}</strong>
                             </p>
+                            {m.notes && (
+                              <p className="mt-0.5 text-[11px] text-[#2d6a4f]">{m.notes}</p>
+                            )}
                           </div>
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -3028,7 +3047,14 @@ export default function AdminDashboardPage() {
                               ₹{Math.round(d.amountInPaise / 100).toLocaleString("en-IN")}
                             </td>
                             <td className="p-3">
-                              <span className="rounded-full bg-[#e9f5ec] px-2.5 py-0.5 font-bold text-[#1b4332]">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                  d.status === "PENDING" &&
+                                  d.paymentType.toLowerCase().includes("cash")
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-[#e9f5ec] text-[#1b4332]"
+                                }`}
+                              >
                                 {d.paymentType}
                               </span>
                             </td>

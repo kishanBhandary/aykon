@@ -6,6 +6,7 @@ import { AuthError, requireRole } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { getFinancialYear } from "@/lib/razorpay";
 
 const decisionSchema = z.object({
   kind: z.enum(["MEMBERSHIP", "VOLUNTEER"]),
@@ -44,8 +45,10 @@ export async function PATCH(request: NextRequest) {
             `AYK-CARD-${crypto.randomBytes(3).toString("hex").toUpperCase()}`
           : membership.cardNumber;
 
-      await prisma.$transaction([
-        prisma.membership.update({
+      const refMatch = membership.notes?.match(/Ref:\s*(AYK-MEMPAY-[A-Z0-9-]+)/);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.membership.update({
           where: { id: membership.id },
           data: {
             status: parsed.data.status,
@@ -54,16 +57,16 @@ export async function PATCH(request: NextRequest) {
             reviewedBy: admin.id,
             reviewedAt: new Date(),
           },
-        }),
-        prisma.member.update({
+        });
+        await tx.member.update({
           where: { id: membership.memberId },
           data: {
             status: parsed.data.status,
             adminRemarks: parsed.data.remarks || null,
             joinedAt: parsed.data.status === "APPROVED" ? new Date() : membership.member.joinedAt,
           },
-        }),
-        prisma.notification.create({
+        });
+        await tx.notification.create({
           data: {
             userId: membership.member.userId,
             audience: "USER",
@@ -73,8 +76,35 @@ export async function PATCH(request: NextRequest) {
               `Your membership status has been updated to ${parsed.data.status}.`,
             linkUrl: "/member",
           },
-        }),
-      ]);
+        });
+
+        if (parsed.data.status === "APPROVED" && refMatch?.[1]) {
+          const pendingDonation = await tx.donation.findUnique({
+            where: { referenceCode: refMatch[1] },
+          });
+          if (pendingDonation && pendingDonation.status === "PENDING") {
+            const now = new Date();
+            await tx.donation.update({
+              where: { id: pendingDonation.id },
+              data: {
+                status: "VERIFIED",
+                paymentType: "Cash in Hand",
+                transactionId: pendingDonation.referenceCode,
+              },
+            });
+            await tx.receipt.upsert({
+              where: { donationId: pendingDonation.id },
+              update: {},
+              create: {
+                donationId: pendingDonation.id,
+                receiptNumber: `AYK-RCPT-${now.getFullYear()}-${pendingDonation.referenceCode.slice(-6)}`,
+                financialYear: getFinancialYear(now),
+                issuedAt: now,
+              },
+            });
+          }
+        }
+      });
     } else {
       const volunteer = await prisma.volunteer.findUnique({
         where: { id: parsed.data.id },

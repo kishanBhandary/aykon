@@ -18,7 +18,7 @@ declare global {
   }
 }
 
-const presetAmounts = [500, 1000, 2500, 5000, 10000];
+const presetAmounts = [1000, 2500, 5000, 10000, 100000];
 
 export function DonateClient({
   projects,

@@ -153,6 +153,7 @@ export default function MemberDashboardPage() {
   // Membership application state
   const [tier, setTier] = useState<MemberPlanTier>("NATUREPRENEUR");
   const [planAmountInr, setPlanAmountInr] = useState<number>(1000);
+  const [paymentMethod, setPaymentMethod] = useState<"RAZORPAY" | "CASH">("RAZORPAY");
   const [payingPlan, setPayingPlan] = useState(false);
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
@@ -241,11 +242,22 @@ export default function MemberDashboardPage() {
           state: stateVal,
           pincode,
           occupation,
+          paymentMethod,
         }),
       });
       const orderData = await res.json();
       if (!res.ok) {
         setStatusMsg(orderData.error || "Unable to initiate membership payment");
+        setPayingPlan(false);
+        return;
+      }
+
+      if (paymentMethod === "CASH") {
+        setStatusMsg(
+          `Membership submitted with Pay Later (Cash)! Payment pending admin collection & approval (Ref: ${orderData.referenceCode}).`
+        );
+        await loadPortal();
+        setTab("overview");
         setPayingPlan(false);
         return;
       }
@@ -724,6 +736,39 @@ export default function MemberDashboardPage() {
                       className="mt-1 w-full rounded-xl border border-[#dcece3] px-3.5 py-2.5 text-sm"
                     />
                   </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#1b4332]">Payment Option *</label>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("RAZORPAY")}
+                        className={`rounded-2xl border p-3.5 text-left transition ${
+                          paymentMethod === "RAZORPAY"
+                            ? "border-[#1b4332] bg-[#e9f5ec]"
+                            : "border-[#dcece3] bg-[#f7fcf8] hover:border-[#40916c]"
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-[#1b4332]">Pay Online (Razorpay)</p>
+                        <p className="mt-0.5 text-[11px] text-[#2d6a4f]">
+                          Instant activation via UPI, Card, or NetBanking.
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("CASH")}
+                        className={`rounded-2xl border p-3.5 text-left transition ${
+                          paymentMethod === "CASH"
+                            ? "border-amber-600 bg-amber-50"
+                            : "border-[#dcece3] bg-[#f7fcf8] hover:border-[#40916c]"
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-[#133124]">Pay Later (Cash)</p>
+                        <p className="mt-0.5 text-[11px] text-amber-800">
+                          Submit now &amp; pay cash later. Admin activates after collection.
+                        </p>
+                      </button>
+                    </div>
+                  </div>
                   <button
                     type="submit"
                     disabled={payingPlan}
@@ -731,6 +776,8 @@ export default function MemberDashboardPage() {
                   >
                     {payingPlan
                       ? "Processing..."
+                      : paymentMethod === "CASH"
+                      ? `Submit Membership (Pay ₹${planAmountInr.toLocaleString("en-IN")} Cash Later)`
                       : `Pay ₹${planAmountInr.toLocaleString("en-IN")} & Activate Membership`}
                   </button>
                 </form>

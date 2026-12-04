@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   BookOpen,
@@ -228,12 +227,7 @@ export function HomeClient({
             <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/85 to-transparent" />
 
             <div className="relative z-10 mx-auto w-full max-w-[1300px] px-4 pb-14 pt-24 sm:px-6 sm:pb-16 sm:pt-32 lg:px-8 lg:pt-36">
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45 }}
-                className="max-w-2xl px-1 py-4 sm:px-4 sm:py-8"
-              >
+              <div className="max-w-2xl px-1 py-4 sm:px-4 sm:py-8">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#d6eadc] bg-[#e9f5ec] px-3.5 py-1.5 text-xs font-bold text-[#1b4332] sm:px-4 sm:py-2 sm:text-sm">
                   {t.brand.pill}
                 </span>
@@ -264,7 +258,7 @@ export function HomeClient({
                     {t.brand.donateNow}
                   </Link>
                 </div>
-              </motion.div>
+              </div>
             </div>
           </div>
         </section>

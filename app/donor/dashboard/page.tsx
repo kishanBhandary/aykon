@@ -86,7 +86,7 @@ declare global {
   }
 }
 
-const presets = [500, 1000, 2500, 5000];
+const presets = [1000, 2500, 5000, 10000, 100000];
 
 export default function DonorDashboardPage() {
   const router = useRouter();
