@@ -340,6 +340,20 @@ export default function AdminDashboardPage() {
   >(null);
   const [womenCallNote, setWomenCallNote] = useState("");
 
+  // Admin management & password change state
+  const [showAddAdmin, setShowAddAdmin] = useState(false);
+  const [newAdminName, setNewAdminName] = useState("");
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [newAdminPhone, setNewAdminPhone] = useState("");
+  const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [savingAdmin, setSavingAdmin] = useState(false);
+
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [curPassword, setCurPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+
   async function loadOverview() {
     setLoading(true);
     const res = await fetch("/api/admin/overview");
@@ -783,6 +797,67 @@ export default function AdminDashboardPage() {
       await loadOverview();
     } else {
       setMsg(json.error || `Failed to delete ${label}`);
+    }
+  }
+
+  async function handleCreateAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingAdmin(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: newAdminName,
+          email: newAdminEmail,
+          phone: newAdminPhone || undefined,
+          password: newAdminPassword,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setMsg(`New admin account created for ${json.user.email}.`);
+        setShowAddAdmin(false);
+        setNewAdminName("");
+        setNewAdminEmail("");
+        setNewAdminPhone("");
+        setNewAdminPassword("");
+        await loadOverview();
+      } else {
+        setMsg(json.error || "Failed to create admin");
+      }
+    } finally {
+      setSavingAdmin(false);
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPassword(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: curPassword,
+          newPassword,
+          confirmPassword,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setMsg("Admin password updated successfully.");
+        setShowChangePassword(false);
+        setCurPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      } else {
+        setMsg(json.error || "Failed to update password");
+      }
+    } finally {
+      setSavingPassword(false);
     }
   }
 
@@ -1381,26 +1456,42 @@ export default function AdminDashboardPage() {
                             {data.currentAdmin.phone ? ` • ${data.currentAdmin.phone}` : ""}
                           </p>
                         </div>
-                        <div className="flex flex-wrap gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="rounded-full bg-[#1b4332] px-3 py-1 font-bold text-white">
                             {data.currentAdmin.role}
                           </span>
                           <span className="rounded-full bg-[#e9f5ec] px-3 py-1 font-bold text-[#1b4332]">
                             {data.currentAdmin.isActive ? "Active" : "Inactive"}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowChangePassword(true)}
+                            className="rounded-full border border-[#1b4332] px-3.5 py-1.5 font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                          >
+                            Change Password
+                          </button>
                         </div>
                       </div>
                     </div>
                   )}
 
                   <div className="overflow-x-auto rounded-2xl border border-[#dcece3] bg-white">
-                    <div className="border-b border-[#dcece3] px-4 py-3">
-                      <h3 className="text-sm font-extrabold text-[#133124]">
-                        Admin Users ({adminUsers.length})
-                      </h3>
-                      <p className="text-xs text-[#2d6a4f]">
-                        Only administrator accounts are listed here.
-                      </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dcece3] px-4 py-3">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[#133124]">
+                          Admin Users ({adminUsers.length})
+                        </h3>
+                        <p className="text-xs text-[#2d6a4f]">
+                          Only administrator accounts are listed here.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddAdmin(true)}
+                        className="rounded-full bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#133124]"
+                      >
+                        + Add New Admin
+                      </button>
                     </div>
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-[#dcece3] bg-[#f7fcf8] font-bold text-[#1b4332]">
@@ -1458,6 +1549,152 @@ export default function AdminDashboardPage() {
                       </tbody>
                     </table>
                   </div>
+
+                  {showAddAdmin && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                      <form
+                        onSubmit={handleCreateAdmin}
+                        className="w-full max-w-md space-y-3 rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl"
+                      >
+                        <div className="flex items-center justify-between border-b border-[#eef6f0] pb-3">
+                          <div>
+                            <h3 className="text-base font-extrabold text-[#133124]">
+                              Create New Admin
+                            </h3>
+                            <p className="text-[11px] text-[#2d6a4f]">
+                              Grants full Admin Console access.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddAdmin(false)}
+                            className="rounded-lg p-1 text-[#1b4332] hover:bg-[#e9f5ec]"
+                            aria-label="Close"
+                          >
+                            <X className="h-5 w-5" />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Full Name *"
+                          value={newAdminName}
+                          onChange={(e) => setNewAdminName(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <input
+                          type="email"
+                          required
+                          placeholder="Admin Email *"
+                          value={newAdminEmail}
+                          onChange={(e) => setNewAdminEmail(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <input
+                          type="tel"
+                          placeholder="Phone (Optional)"
+                          value={newAdminPhone}
+                          onChange={(e) => setNewAdminPhone(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          placeholder="Password (min 8 characters) *"
+                          value={newAdminPassword}
+                          onChange={(e) => setNewAdminPassword(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <div className="flex justify-end gap-2 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddAdmin(false)}
+                            className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={savingAdmin}
+                            className="rounded-full bg-[#1b4332] px-5 py-2 font-bold text-white disabled:opacity-60"
+                          >
+                            {savingAdmin ? "Creating..." : "Create Admin"}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
+
+                  {showChangePassword && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                      <form
+                        onSubmit={handleChangePassword}
+                        className="w-full max-w-md space-y-3 rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl"
+                      >
+                        <div className="flex items-center justify-between border-b border-[#eef6f0] pb-3">
+                          <div>
+                            <h3 className="text-base font-extrabold text-[#133124]">
+                              Change Admin Password
+                            </h3>
+                            <p className="text-[11px] text-[#2d6a4f]">
+                              Updating password for {data.currentAdmin?.email}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowChangePassword(false)}
+                            className="rounded-lg p-1 text-[#1b4332] hover:bg-[#e9f5ec]"
+                            aria-label="Close"
+                          >
+                            <X className="h-5 w-5" />
+                          </button>
+                        </div>
+                        <input
+                          type="password"
+                          required
+                          placeholder="Current Password *"
+                          value={curPassword}
+                          onChange={(e) => setCurPassword(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          placeholder="New Password (min 8 characters) *"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          placeholder="Confirm New Password *"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <div className="flex justify-end gap-2 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowChangePassword(false)}
+                            className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={savingPassword}
+                            className="rounded-full bg-[#1b4332] px-5 py-2 font-bold text-white disabled:opacity-60"
+                          >
+                            {savingPassword ? "Updating..." : "Update Password"}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
                 </div>
               );
             })()}

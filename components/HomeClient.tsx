@@ -317,8 +317,8 @@ export function HomeClient({
           </div>
           <div className="relative lg:mt-8">
             <img
-              src="https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=80"
-              alt="Lush green forest canopy"
+              src="/2.png"
+              alt="AYKON Foundation Trust Mission"
               className="relative z-10 h-[230px] w-full rounded-[999px] object-cover object-center shadow-[0_24px_70px_-35px_rgba(19,49,36,0.55)] sm:h-[280px] lg:h-[250px]"
             />
           </div>
