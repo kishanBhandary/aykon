@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Mail, MessageCircle, Phone, Send } from "lucide-react";
+import { CheckCircle2, Instagram, Mail, MessageCircle, Phone, Send } from "lucide-react";
 
 export function ContactClient({ defaultTopic }: { defaultTopic?: string }) {
   const [name, setName] = useState("");
@@ -160,17 +160,28 @@ export function ContactClient({ defaultTopic }: { defaultTopic?: string }) {
               <strong>Founder &amp; CEO:</strong> Ajay Kumar
             </p>
           </div>
-          <a
-            href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-              "Hello AYKON Foundation Trust (R), I would like to connect."
-            )}`}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-bold text-white"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Chat on WhatsApp
-          </a>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <a
+              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+                "Hello AYKON Foundation Trust (R), I would like to connect."
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1b4332] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#133124]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Chat on WhatsApp
+            </a>
+            <a
+              href="https://www.instagram.com/aykonfoundation/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full border border-[#1b4332] bg-white px-5 py-2.5 text-xs font-bold text-[#1b4332] transition hover:bg-[#e9f5ec]"
+            >
+              <Instagram className="h-4 w-4" />
+              Instagram
+            </a>
+          </div>
         </div>
       </aside>
     </div>

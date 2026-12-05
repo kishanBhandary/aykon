@@ -345,9 +345,10 @@ export function HomeClient({
                 <p className="mt-1 text-lg font-bold tracking-wide text-[#133124]">
                   {t.home.corePrincipleDesc}
                 </p>
-                <p className="mt-2 text-xs font-semibold text-[#1b4332]">
-                  Registered at Sub-Registrar Office, Mangalore, Dakshina Kannada, Karnataka •
-                  Founder &amp; CEO: Ajay Kumar
+                <p className="mt-2 flex flex-col gap-0.5 text-xs font-semibold text-[#1b4332] sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5">
+                  <span>Registered at Sub-Registrar Office, Mangalore, Dakshina Kannada, Karnataka</span>
+                  <span className="hidden sm:inline">•</span>
+                  <span>Founder &amp; CEO: Ajay Kumar</span>
                 </p>
               </div>
             </div>

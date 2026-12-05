@@ -142,11 +142,11 @@ export function CookieConsent() {
                 AYKON Foundation Trust (R) uses essential cookies for secure login, Razorpay
                 payments, and session security, plus optional cookies to remember preferences and
                 improve community outreach. Read our{" "}
-                <Link href="/privacy-policy" className="font-bold text-[#1b4332] underline">
+                <Link href="/privacy-policy" prefetch className="font-bold text-[#1b4332] underline">
                   Privacy Policy
                 </Link>{" "}
                 and{" "}
-                <Link href="/terms-and-conditions" className="font-bold text-[#1b4332] underline">
+                <Link href="/terms-and-conditions" prefetch className="font-bold text-[#1b4332] underline">
                   Terms
                 </Link>
                 .

@@ -1,13 +1,21 @@
 "use client";
 
+import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Facebook, Instagram, Mail, MessageCircle, Phone, X, Youtube } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
 export function Footer() {
   const { t } = useLanguage();
+  const router = useRouter();
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "917676695686";
+
+  useEffect(() => {
+    router.prefetch("/privacy-policy");
+    router.prefetch("/terms-and-conditions");
+  }, [router]);
 
   return (
     <footer className="relative overflow-hidden bg-[#133124] text-white">
@@ -51,7 +59,7 @@ export function Footer() {
               <Youtube className="h-4 w-4" />
             </a>
             <a
-              href="https://instagram.com"
+              href="https://www.instagram.com/aykonfoundation/"
               target="_blank"
               rel="noreferrer"
               aria-label="Instagram"
@@ -262,17 +270,28 @@ export function Footer() {
               <Mail className="h-3.5 w-3.5 shrink-0 text-[#9fd9b6]" />
               aykonfoundation.in@gmail.com
             </a>
-            <a
-              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-                "Hello AYKON Foundation Trust (R), I would like to connect regarding your initiatives."
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-flex items-center gap-2 rounded-full border border-[#7bb794] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10"
-            >
-              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-              {t.footer.chatWhatsapp}
-            </a>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+                  "Hello AYKON Foundation Trust (R), I would like to connect regarding your initiatives."
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-[#7bb794] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10"
+              >
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                {t.footer.chatWhatsapp}
+              </a>
+              <a
+                href="https://www.instagram.com/aykonfoundation/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-[#7bb794] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10"
+              >
+                <Instagram className="h-3.5 w-3.5 shrink-0" />
+                Instagram
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -283,11 +302,11 @@ export function Footer() {
             © 2026 AYKON Foundation Trust <sup>(R)</sup>. {t.footer.rights}
           </p>
           <div className="flex items-center gap-4">
-            <Link href="/privacy-policy" className="hover:text-white">
+            <Link href="/privacy-policy" prefetch className="hover:text-white">
               {t.footer.privacy}
             </Link>
             <span>|</span>
-            <Link href="/terms-and-conditions" className="hover:text-white">
+            <Link href="/terms-and-conditions" prefetch className="hover:text-white">
               {t.footer.terms}
             </Link>
             <span>|</span>
