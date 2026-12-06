@@ -134,6 +134,18 @@ const attendanceSchema = z.object({
   attendance: z.enum(["REGISTERED", "PRESENT", "ABSENT", "CANCELLED"]),
 });
 
+const updateEventSchema = z.object({
+  action: z.literal("UPDATE_EVENT"),
+  id: z.string().cuid(),
+  title: z.string().trim().min(3, "Event title is required").max(160),
+  location: z.string().trim().min(2, "Location is required").max(160),
+  startDate: z.string().min(1, "Start date is required"),
+  description: z.string().trim().min(5, "Description is required").max(4000),
+  capacity: z.number().int().positive().nullable().optional(),
+  imageUrl: z.string().url().nullable().optional(),
+  status: z.enum(["UPCOMING", "ONGOING", "COMPLETED", "CANCELLED"]),
+});
+
 export async function PATCH(request: NextRequest) {
   try {
     const admin = await requireRole([UserRole.ADMIN], request);
@@ -142,6 +154,41 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
+
+    if (body.action === "UPDATE_EVENT") {
+      const parsedEvent = updateEventSchema.safeParse(body);
+      if (!parsedEvent.success) {
+        return NextResponse.json(
+          { error: parsedEvent.error.issues[0]?.message || "Invalid event update payload" },
+          { status: 400 }
+        );
+      }
+
+      const updatedEvent = await prisma.event.update({
+        where: { id: parsedEvent.data.id },
+        data: {
+          title: parsedEvent.data.title,
+          location: parsedEvent.data.location,
+          startDate: new Date(parsedEvent.data.startDate),
+          description: parsedEvent.data.description,
+          capacity: parsedEvent.data.capacity ?? null,
+          imageUrl: parsedEvent.data.imageUrl ?? null,
+          status: parsedEvent.data.status,
+        },
+      });
+
+      await logAudit({
+        actorId: admin.id,
+        action: "EVENT_UPDATED",
+        entityType: "Event",
+        entityId: updatedEvent.id,
+        metadata: { title: updatedEvent.title, status: updatedEvent.status },
+        ipAddress: getClientIp(request),
+      });
+
+      return NextResponse.json({ ok: true, event: updatedEvent });
+    }
+
     const parsed = attendanceSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid attendance update" }, { status: 400 });

@@ -122,6 +122,9 @@ type AdminOverview = {
     id: string;
     title: string;
     location?: string;
+    description?: string;
+    capacity?: number | null;
+    imageUrl?: string | null;
     startDate: string;
     status: string;
     registrations: Array<{
@@ -139,7 +142,14 @@ type AdminOverview = {
     status: string;
     startDate: string | null;
   }>;
-  gallery: Array<{ id: string; title: string; mediaType: string; category: string }>;
+  gallery: Array<{
+    id: string;
+    title: string;
+    mediaType: string;
+    category: string;
+    mediaUrl?: string;
+    caption?: string | null;
+  }>;
   courses: Array<{
     id: string;
     title: string;
@@ -265,6 +275,25 @@ export default function AdminDashboardPage() {
   const [selectedDonorId, setSelectedDonorId] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedVolunteerEventId, setSelectedVolunteerEventId] = useState<string | null>(null);
+  const [editingEvent, setEditingEvent] = useState<{
+    id: string;
+    title: string;
+    location: string;
+    startDate: string;
+    capacity: string;
+    imageUrl: string;
+    description: string;
+    status: "UPCOMING" | "ONGOING" | "COMPLETED" | "CANCELLED";
+  } | null>(null);
+  const [savingEventEdit, setSavingEventEdit] = useState(false);
+  const [editingMedia, setEditingMedia] = useState<{
+    id: string;
+    title: string;
+    category: string;
+    mediaUrl: string;
+    caption: string;
+  } | null>(null);
+  const [savingMediaEdit, setSavingMediaEdit] = useState(false);
 
   // Manual Member form state
   const [showAddMember, setShowAddMember] = useState(false);
@@ -1112,6 +1141,115 @@ export default function AdminDashboardPage() {
       await supabase.auth.signOut().catch(() => {});
     }
     router.push("/admin/login");
+  }
+
+  async function handleSaveEventEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingEvent) return;
+    setSavingEventEdit(true);
+    setMsg(null);
+    const payload = {
+      action: "UPDATE_EVENT" as const,
+      id: editingEvent.id,
+      title: editingEvent.title,
+      location: editingEvent.location,
+      startDate: editingEvent.startDate,
+      capacity: editingEvent.capacity ? Number(editingEvent.capacity) : null,
+      imageUrl: editingEvent.imageUrl || null,
+      description: editingEvent.description,
+      status: editingEvent.status,
+    };
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            events: prev.events.map((ev) =>
+              ev.id === editingEvent.id
+                ? {
+                    ...ev,
+                    title: payload.title,
+                    location: payload.location,
+                    startDate: payload.startDate,
+                    capacity: payload.capacity,
+                    imageUrl: payload.imageUrl,
+                    description: payload.description,
+                    status: payload.status,
+                  }
+                : ev
+            ),
+          }
+        : prev
+    );
+    setEditingEvent(null);
+    setMsg("Event updated.");
+
+    try {
+      const res = await fetch("/api/admin/events", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        void loadOverview(true);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setMsg(json.error || "Failed to update event.");
+        void loadOverview(true);
+      }
+    } finally {
+      setSavingEventEdit(false);
+    }
+  }
+
+  async function handleSaveMediaEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingMedia) return;
+    setSavingMediaEdit(true);
+    setMsg(null);
+    const payload = {
+      id: editingMedia.id,
+      title: editingMedia.title,
+      category: editingMedia.category,
+      caption: editingMedia.caption || null,
+      ...(editingMedia.mediaUrl ? { mediaUrl: editingMedia.mediaUrl } : {}),
+    };
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            gallery: prev.gallery.map((g) =>
+              g.id === editingMedia.id
+                ? {
+                    ...g,
+                    title: payload.title,
+                    category: payload.category,
+                    caption: payload.caption,
+                    mediaUrl: editingMedia.mediaUrl || g.mediaUrl,
+                  }
+                : g
+            ),
+          }
+        : prev
+    );
+    setEditingMedia(null);
+    setMsg("Media details updated.");
+
+    try {
+      const res = await fetch("/api/admin/media", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        void loadOverview(true);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setMsg(json.error || "Failed to update media item.");
+        void loadOverview(true);
+      }
+    } finally {
+      setSavingMediaEdit(false);
+    }
   }
 
   async function toggleContactResolved(id: string, isResolved: boolean) {
@@ -4653,6 +4791,35 @@ export default function AdminDashboardPage() {
                             </button>
                             <button
                               type="button"
+                              onClick={() => {
+                                const dt = new Date(ev.startDate);
+                                const localIso = Number.isNaN(dt.getTime())
+                                  ? ""
+                                  : new Date(dt.getTime() - dt.getTimezoneOffset() * 60000)
+                                      .toISOString()
+                                      .slice(0, 16);
+                                setEditingEvent({
+                                  id: ev.id,
+                                  title: ev.title,
+                                  location: ev.location || "",
+                                  startDate: localIso,
+                                  capacity: ev.capacity ? String(ev.capacity) : "",
+                                  imageUrl: ev.imageUrl || "",
+                                  description: ev.description || "",
+                                  status:
+                                    (ev.status as
+                                      | "UPCOMING"
+                                      | "ONGOING"
+                                      | "COMPLETED"
+                                      | "CANCELLED") || "UPCOMING",
+                                });
+                              }}
+                              className="rounded-full border border-[#1b4332] px-3 py-1 text-[11px] font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => deleteRecord("EVENT", ev.id, ev.title)}
                               className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
                             >
@@ -4695,6 +4862,149 @@ export default function AdminDashboardPage() {
                     </div>
                   )}
                 </div>
+
+                {editingEvent && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <form
+                      onSubmit={handleSaveEventEdit}
+                      className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl"
+                    >
+                      <div className="flex items-center justify-between border-b border-[#eef6f0] pb-3">
+                        <h3 className="text-base font-extrabold text-[#133124]">Edit Event</h3>
+                        <button
+                          type="button"
+                          onClick={() => setEditingEvent(null)}
+                          className="rounded-lg p-1 text-[#1b4332] hover:bg-[#e9f5ec]"
+                          aria-label="Close"
+                        >
+                          <X className="h-5 w-5" />
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Event Title *"
+                        value={editingEvent.title}
+                        onChange={(e) =>
+                          setEditingEvent({ ...editingEvent, title: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Location *"
+                          value={editingEvent.location}
+                          onChange={(e) =>
+                            setEditingEvent({ ...editingEvent, location: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                        <input
+                          type="datetime-local"
+                          required
+                          value={editingEvent.startDate}
+                          onChange={(e) =>
+                            setEditingEvent({ ...editingEvent, startDate: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <select
+                          value={editingEvent.status}
+                          onChange={(e) =>
+                            setEditingEvent({
+                              ...editingEvent,
+                              status: e.target.value as
+                                | "UPCOMING"
+                                | "ONGOING"
+                                | "COMPLETED"
+                                | "CANCELLED",
+                            })
+                          }
+                          className="w-full rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="UPCOMING">UPCOMING</option>
+                          <option value="ONGOING">ONGOING</option>
+                          <option value="COMPLETED">COMPLETED</option>
+                          <option value="CANCELLED">CANCELLED</option>
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="Capacity (optional)"
+                          value={editingEvent.capacity}
+                          onChange={(e) =>
+                            setEditingEvent({ ...editingEvent, capacity: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-2 rounded-2xl border border-[#dcece3] bg-[#f7fcf8] p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#1b4332]">Event Banner Photo</span>
+                          <label className="cursor-pointer rounded-full bg-[#1b4332] px-3 py-1 text-[11px] font-bold text-white">
+                            {uploadingImage ? "Uploading..." : "Upload Photo"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              disabled={uploadingImage}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  handleAdminImageUpload(f, "aykon/events", (url) =>
+                                    setEditingEvent((prev) =>
+                                      prev ? { ...prev, imageUrl: url } : prev
+                                    )
+                                  );
+                                }
+                                e.target.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                        <input
+                          type="url"
+                          placeholder="Event Image URL (optional)"
+                          value={editingEvent.imageUrl}
+                          onChange={(e) =>
+                            setEditingEvent({ ...editingEvent, imageUrl: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-[#dcece3] bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <textarea
+                        rows={3}
+                        required
+                        placeholder="Event Description *"
+                        value={editingEvent.description}
+                        onChange={(e) =>
+                          setEditingEvent({ ...editingEvent, description: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      />
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingEvent(null)}
+                          className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingEventEdit}
+                          className="rounded-full bg-[#1b4332] px-5 py-2 font-bold text-white disabled:opacity-60"
+                        >
+                          {savingEventEdit ? "Saving..." : "Save Event"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
               </div>
             )}
 
@@ -4824,21 +5134,120 @@ export default function AdminDashboardPage() {
                   {data.gallery.map((g) => (
                     <div
                       key={g.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#dcece3] bg-white p-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dcece3] bg-white p-3 text-xs"
                     >
-                      <div>
-                        <strong>{g.title}</strong> ({g.mediaType} • {g.category})
+                      <div className="min-w-0 flex-1">
+                        <p>
+                          <strong>{g.title}</strong> ({g.mediaType} • {g.category})
+                        </p>
+                        {g.caption && (
+                          <p className="mt-0.5 truncate text-[11px] text-[#2d6a4f]">{g.caption}</p>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteRecord("PHOTO", g.id, g.title)}
-                        className="shrink-0 rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
-                      >
-                        Delete
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingMedia({
+                              id: g.id,
+                              title: g.title,
+                              category: g.category,
+                              mediaUrl: g.mediaUrl || "",
+                              caption: g.caption || "",
+                            })
+                          }
+                          className="rounded-full border border-[#1b4332] px-3 py-1 text-[11px] font-bold text-[#1b4332] hover:bg-[#e9f5ec]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteRecord("PHOTO", g.id, g.title)}
+                          className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
+
+                {editingMedia && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <form
+                      onSubmit={handleSaveMediaEdit}
+                      className="w-full max-w-lg space-y-3 rounded-3xl border border-[#c6e5d3] bg-white p-6 text-xs shadow-xl"
+                    >
+                      <div className="flex items-center justify-between border-b border-[#eef6f0] pb-3">
+                        <h3 className="text-base font-extrabold text-[#133124]">
+                          Edit Media &amp; Image Description
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setEditingMedia(null)}
+                          className="rounded-lg p-1 text-[#1b4332] hover:bg-[#e9f5ec]"
+                          aria-label="Close"
+                        >
+                          <X className="h-5 w-5" />
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Media Title *"
+                        value={editingMedia.title}
+                        onChange={(e) =>
+                          setEditingMedia({ ...editingMedia, title: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="text"
+                        required
+                        placeholder="Category *"
+                        value={editingMedia.category}
+                        onChange={(e) =>
+                          setEditingMedia({ ...editingMedia, category: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="url"
+                        placeholder="Media URL"
+                        value={editingMedia.mediaUrl}
+                        onChange={(e) =>
+                          setEditingMedia({ ...editingMedia, mediaUrl: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      />
+                      <textarea
+                        rows={3}
+                        placeholder="Image Description / Caption..."
+                        value={editingMedia.caption}
+                        onChange={(e) =>
+                          setEditingMedia({ ...editingMedia, caption: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-[#dcece3] px-3 py-2 text-sm"
+                      />
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingMedia(null)}
+                          className="rounded-full border border-[#dcece3] px-4 py-2 font-bold text-[#1b4332]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingMediaEdit}
+                          className="rounded-full bg-[#1b4332] px-5 py-2 font-bold text-white disabled:opacity-60"
+                        >
+                          {savingMediaEdit ? "Saving..." : "Save Changes"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
               </div>
             )}
 
